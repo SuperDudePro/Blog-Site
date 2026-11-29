@@ -48,7 +48,7 @@ test('the directory has one card per owned playlist and does not include commerc
   assert.deepEqual([...uniqueIds].sort(), [...ownedInventorySnapshot].sort(), 'Owned playlist IDs must match the reviewed inventory snapshot');
   assert.ok(owned.length > uniqueIds.size, 'Monthly 2000 or So Things update should share the original playlist');
   const shared = owned.filter(link => link.id === 'PLGWTRVSj7pzs');
-  assert.deepEqual(new Set(shared.map(link => link.slug)), new Set(['2000-or-so-things', '2000-or-so-things-november-2026']));
+  assert.deepEqual(new Set(shared.map(link => link.slug)), new Set(['2000-or-so-things', '2000-or-so-things-november-2026', '2000-or-so-things-thanksgiving-2026']));
   assert.ok(youtubeLinks(music.find(post => post.slug === 'within-a-listen')).every(url => url.searchParams.get('list')?.startsWith('OLAK')),
     'The albums in Within a Listen must not be shown as channel playlists');
 });

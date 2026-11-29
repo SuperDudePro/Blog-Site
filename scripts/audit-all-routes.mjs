@@ -66,8 +66,14 @@ try {
       await playlistPage.locator('.playlist-directory__card').first().waitFor({ timeout: 16000 });
       const cards = () => playlistPage.locator('.playlist-directory__card').count();
       assert.equal(await cards(), 17, 'Playlists: all 17 reviewed unique owned playlists should display initially');
-      assert.equal(await playlistPage.getByText('2000 or So Things — November 2026: 67 In, 2 Out').count(), 1,
-        'Monthly playlist update should appear once as a related link');
+      const livingPlaylist = playlistPage.locator('.playlist-directory__card').filter({ has: playlistPage.getByRole('heading', { name: '2000 or So Things', exact: true }) });
+      assert.equal(await livingPlaylist.count(), 1, 'The living playlist must retain one card');
+      const historyLinks = await livingPlaylist.locator('.playlist-directory__story a').evaluateAll(links => links.map(link => new URL(link.href).pathname));
+      assert.deepEqual(historyLinks, [
+        '/post/2000-or-so-things',
+        '/post/2000-or-so-things-november-2026',
+        '/post/2000-or-so-things-thanksgiving-2026',
+      ], 'The original story and both updates must be linked in chronological order on the same card');
       for (const [name, count] of [['Year', 4], ['Era', 2], ['Artist', 10], ['Straight Greats', 6], ['Miscellaneous', 1], ['All', 17]]) {
         await playlistPage.getByRole('button', { name: new RegExp('^' + name + ' \\(') }).click();
         assert.equal(await cards(), count, 'Playlist category ' + name + ' count');
