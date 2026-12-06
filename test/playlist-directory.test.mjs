@@ -31,10 +31,11 @@ const ownedInventorySnapshot = [
   'PLKqhESU25rZs', 'PLJngcclfZ4hw', 'PLGWTRVSj7pzs', 'PLKdFg3sCanAc',
   'PLaTUDkmoLmiY', 'PLeIYOcI6NDh0', 'PLG4FxJ0KHX58', 'PLKD5ZqhVcm1g',
   'PLGck6rFcDtTE', 'PLUPi6_JoWgyI', 'PLfY6ggILXuf8', 'PLMN1VkF5l6d0',
-  'PLVk3UJeVFX7I', 'PLB6srd_Z0UfQ', 'PLRlr-UN4_b6I', 'PLFQOgHMDLmVs', 'PLe9vndU6dOhQ',
+  'PLVk3UJeVFX7I', 'PLB6srd_Z0UfQ', 'PLRlr-UN4_b6I', 'PLFQOgHMDLmVs', 'PLe9vndU6dOhQ', 'PLJgE1qUeneKE',
 ];
 // Snapshot checked against the connected Our Old Dad YouTube public inventory 2026-11-11.
 // Added the owner-approved Stevie Wonder playlist on 2026-11-26.
+// Added the owner-approved Sammy Hagar playlist on 2026-12-06.
 // This is a regression fixture, not a playlist registry or a production data source.
 test('all inventory snapshot OOD channel playlists are discoverable from existing music posts', () => {
   const linked = new Set(music.flatMap(post => youtubeLinks(post)).map(url => url.searchParams.get('list')));
