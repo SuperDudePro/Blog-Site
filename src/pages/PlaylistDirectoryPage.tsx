@@ -13,7 +13,7 @@ type Playlist = { id: string; label?: string };
 type Entry = { post: BlogPost; playlist: Playlist; relatedPosts: BlogPost[]; artists: string[]; category: Exclude<Category, 'All'> };
 const musicPosts = getPostsForSection('music-playlists');
 const artistNames: Record<string, string> = {
-  'bad-company': 'Bad Company', 'joe-walsh': 'Joe Walsh', journey: 'Journey', 'stevie-wonder': 'Stevie Wonder',
+  'bad-company': 'Bad Company', 'joe-walsh': 'Joe Walsh', journey: 'Journey', 'stevie-wonder': 'Stevie Wonder', 'sammy-hagar': 'Sammy Hagar',
   'radiohead': 'Radiohead', 'aerosmith': 'Aerosmith', 'rem': 'R.E.M.',
   'rolling-stones': 'The Rolling Stones', 'pink-floyd': 'Pink Floyd', 'the-cult': 'The Cult',
 };
