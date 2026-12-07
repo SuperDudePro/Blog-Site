@@ -115,7 +115,7 @@ export function PlaylistDirectoryPage() {
       <h2>{active === 'All' ? 'All playlists' : active === 'Misc' ? 'Miscellaneous' : active}</h2>
       {active === 'Artist' ? <p>Artist favorites and Straight Greats are collected together here. Browse the album-run series separately under Straight Greats.</p> : null}
       {loadError ? <p role="status">Some music posts could not be loaded. This list may be incomplete; try refreshing the page.</p> : null}
-      {loading ? <p>Loading playlists…</p> : sorted.length ? <div className="playlist-directory__grid">{sorted.map(entry => <PlaylistCard key={entry.post.slug} entry={entry} />)}</div> : <p>No playlists in this category yet. Browse the music posts or visit the YouTube channel to listen.</p>}
+      {loading ? <p>Loading playlists…</p> : sorted.length ? <div className="playlist-directory__grid">{sorted.map(entry => <PlaylistCard key={entry.playlist.id} entry={entry} />)}</div> : <p>No playlists in this category yet. Browse the music posts or visit the YouTube channel to listen.</p>}
     </section>
   </div>;
 }
