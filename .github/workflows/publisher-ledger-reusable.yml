@@ -34,7 +34,7 @@ permissions:
 jobs:
   reconcile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 15
     steps:
       - name: Require pinned implementation
         run: |

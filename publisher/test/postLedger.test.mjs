@@ -259,7 +259,7 @@ function fakeSite(records, {seen=[merge],associated=records.map(r=>({number:r.pu
   async function request(path,opts={}){
     if(path.startsWith('/statuses/')){assert.equal(opts.method,'POST');statuses.push({commit:path.slice(10),...opts.body});return {};}
     if(path==='/git/ref/heads/main')return {ref:'refs/heads/main',object:{sha:main,type:'commit'}};
-    if(path==='/compare/'+before+'...'+after)return {status:'ahead',behind_by:0,ahead_by:seen.length,total_commits:seen.length,commits:seen.map(sha=>({sha})),...comparison};
+    if(path==='/compare/'+before+'...'+after)return {status:'ahead',behind_by:0,ahead_by:seen.length,total_commits:seen.length,commits:seen.map(sha=>({sha})),files:[],...comparison};
     if(path.startsWith('/compare/'))return {status:'ahead',ahead_by:1,behind_by:0};
     if(path.startsWith('/commits/'))return associated;
     if(path.startsWith('/pulls/'))return records.find(r=>r.pull.number===Number(path.split('/').at(-1)))?.pull;
@@ -267,7 +267,7 @@ function fakeSite(records, {seen=[merge],associated=records.map(r=>({number:r.pu
     if(r&&path.startsWith('/contents/'))return /(?:index\.ts|meta\.ts)/.test(path)?file(r.sourceText):[{name:'source',type:'file',sha}];
     throw new Error('unexpected site request '+path);
   }
-  const fetchText=async url=>url.includes('/deployment.json')?JSON.stringify({commit:deployed}):'<html><head><title>New title</title><link rel="canonical" href="'+records[0].manifest.canonicalUrl+'"></head><body><article data-static-post>Article</article></body></html>';
+  const fetchText=async url=>url.includes('/deployment.json')?JSON.stringify({commit:deployed}):'<html><head><title>New title</title><link rel="canonical" href="'+(records.find(r=>url.startsWith(r.manifest.canonicalUrl+'?'))||records[0]).manifest.canonicalUrl+'"></head><body><article data-static-post>Article</article></body></html>';
   return {request,fetchText,statuses};
 }
 test('push resolver selects exact merged PRs; ignores unrelated merge and unrelated push',async()=>{
@@ -310,4 +310,75 @@ test('orchestrator pending stage then canonical success, nonpublic and failed-li
   const draftSite=fakeSite([draft]);
   const skip=await closePostLedger({...options,repository:draft.profile.repository,request:draftSite.request,fetchText:async()=>{throw Error('not needed')},createLedgerRequest:noToken});
   assert.equal(skip.results[0].outcome,'SKIPPED_NON_PUBLIC');assert.equal(draftSite.statuses.length,1);
+});
+test('post-bearing pushes retry empty and partially indexed associations, fail closed on unresolved or truncated evidence',async()=>{
+  const r=make(),other=make('ood','another');other.pull={...other.pull,number:13,merge_commit_sha:after,merged_at:'2026-11-27T00:00:00Z'};
+  const files=[{filename:'src/content/posts/new-post/index.ts'},{filename:'src/content/posts/another/index.ts'}];
+  const site=fakeSite([r,other],{seen:[merge,after],comparison:{files}});
+  const params={repository:r.profile.repository,pushBefore:before,pushAfter:after,sleep:async()=>{}};
+  let calls=0;
+  const lagged=async(p,o)=>p==='/commits/'+after+'/pulls?per_page=100'?(++calls===1?[]:[{number:13}]):p==='/commits/'+merge+'/pulls?per_page=100'?[{number:12}]:site.request(p,o);
+  assert.deepEqual((await resolveMergedPublisherPulls({...params,request:lagged})).map(p=>p.number),[12,13]);
+  assert.equal(calls,2);
+  const partial=async(p,o)=>p==='/commits/'+after+'/pulls?per_page=100'?[]:p.startsWith('/commits/')?[{number:12}]:site.request(p,o);
+  await assert.rejects(resolveMergedPublisherPulls({...params,request:partial}),/Unproven/);
+  const empty=async(p,o)=>p.startsWith('/commits/')?[]:site.request(p,o);
+  await assert.rejects(resolveMergedPublisherPulls({...params,request:empty}),/Unproven/);
+  const truncated=fakeSite([r,other],{seen:[merge,after],comparison:{files:Array(300).fill(files[0])}});
+  await assert.rejects(resolveMergedPublisherPulls({...params,request:truncated.request}),/Unproven/);
+  // Ordinary merged editorial PR can explain post changes without becoming a Publisher job.
+  const editorial=make();editorial.pull={...editorial.pull,merge_commit_sha:after,head:{...editorial.pull.head,ref:'editorial/fix'}};
+  assert.deepEqual(await resolveMergedPublisherPulls({...params,request:fakeSite([editorial],{seen:[after],comparison:{files}}).request}),[]);
+});
+test('shared deadline bounds retry sleep and all work I/O; later PRs receive failure without ledger writes',async()=>{
+  const r=make(),other=make('ood','another');other.pull={...other.pull,number:13,merge_commit_sha:after,merged_at:'2026-11-27T00:00:00Z'};
+  const site=fakeSite([r,other],{seen:[merge,after]});let clock=0,attempts=0,ledgerCalls=0;
+  const result=await closePostLedger({repository:r.profile.repository,request:site.request,
+    fetchText:async(_url,opts)=>{assert.ok(opts.timeoutMs>0&&opts.timeoutMs<=30000);attempts++;clock+=5000;throw Error('delayed');},
+    createLedgerRequest:()=>{ledgerCalls++;throw Error('not reached');},pushBefore:before,pushAfter:after,
+    retries:24,retryDelayMs:12000,maxElapsedMs:30000,now:()=>clock,sleep:async ms=>{clock+=ms;},log:()=>{}});
+  assert.equal(result.ok,false);assert.equal(result.results.length,2);assert.equal(attempts,3);
+  assert.equal(ledgerCalls,0);assert.ok(clock<=30000);
+  assert.equal(site.statuses.filter(s=>s.state==='failure').length,2);
+  assert.equal(result.results[0].code,'LEDGER_BATCH_DEADLINE');
+});
+test('status errors isolated at pending, final and failure stages; exact emitted status descriptions round-trip',async()=>{
+  const r=make(),other=make('ood','another');other.pull={...other.pull,number:13,merge_commit_sha:after,merged_at:'2026-11-27T00:00:00Z'};
+  const site=fakeSite([r,other],{seen:[merge,after]}),git=fakeLedger();
+  const opts={repository:r.profile.repository,request:site.request,fetchText:site.fetchText,createLedgerRequest:()=>git.request,
+    pushBefore:before,pushAfter:after,retries:1,log:()=>{}};
+  const bot=s=>[{...s,creator:{login:'github-actions[bot]',type:'Bot'}}];
+  const staged=await closePostLedger(opts);
+  assert.equal(staged.ok,true);assert.equal(staged.results.length,2);
+  for (const p of [merge,after]) {
+    const last=site.statuses.filter(s=>s.commit===p).at(-1);
+    assert.equal(ledgerStatusFromStatuses(bot(last)).code,'LEDGER_STAGED_AWAITING_MERGE');
+  }
+  assert.ok(site.statuses.every(s=>s.description.length<=140));
+  git.advance(git.content+'\nowner\n');
+  let failed=false;
+  const diverged=await closePostLedger({...opts,request:async(p,o)=>{
+    if(p==='/statuses/'+merge&&o.body?.state==='failure'){failed=true;throw Error('sensitive upstream body');}return site.request(p,o);
+  }});
+  assert.equal(failed,true);assert.equal(diverged.ok,false);assert.equal(diverged.results.length,2);
+  assert.equal(diverged.results[0].statusRecorded,false);
+  assert.equal(ledgerStatusFromStatuses(bot(site.statuses.at(-1))).code,'LEDGER_BRANCH_DIVERGED');
+  const pendingFailed=await closePostLedger({...opts,request:async(p,o)=>{
+    if(p==='/statuses/'+merge&&o.body?.state==='pending')throw Error('pending fault');return site.request(p,o);
+  }});
+  assert.equal(pendingFailed.results.length,2);assert.equal(pendingFailed.ok,false);
+  // Canonical verification status success must be recognized by the consumer.
+  const verifiedSite=fakeSite([r]);const mainGit=fakeLedger(upsertLedger(tracker,r).content);
+  const verified=await closePostLedger({...opts,request:verifiedSite.request,fetchText:verifiedSite.fetchText,createLedgerRequest:()=>mainGit.request,pushBefore:'',pushAfter:'',prNumber:'12',verifyOnly:true});
+  assert.equal(verified.ok,true);assert.equal(mainGit.writes.length,0);
+  assert.equal(ledgerStatusFromStatuses(bot(verifiedSite.statuses.at(-1))).code,'LEDGER_VERIFIED_ON_MAIN');
+});
+test('malformed tree, non-commit ref and impossible tracker dates fail before ledger writes',async()=>{
+  const r=make(),git=fakeLedger();
+  await assert.rejects(reconcileLedger(r,async(p,o)=>p==='/git/ref/heads/main'?{ref:'refs/heads/main',object:{type:'tag',sha:git.main}}:git.request(p,o)),{code:'LEDGER_REF_INVALID'});
+  await assert.rejects(reconcileLedger(r,async(p,o)=>p.startsWith('/git/trees/')?{...(await git.request(p,o)),truncated:true}:git.request(p,o)),{code:'LEDGER_TREE_INVALID'});
+  assert.equal(git.writes.length,0);
+  const badDate=fakeLedger(tracker.replace('2026-11-25','2026-02-31'));
+  await assert.rejects(reconcileLedger(r,badDate.request),{code:'LEDGER_MAIN_VERIFY_FAILED'});
+  assert.equal(badDate.writes.length,0);
 });

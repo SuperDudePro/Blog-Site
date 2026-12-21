@@ -5,14 +5,14 @@ import { closePostLedger } from '../lib/postLedgerCloseout.mjs';
 
 const repository = process.env.SITE_REPOSITORY;
 const token = process.env.GITHUB_TOKEN;
-const verifyFlag = process.env.LEDGER_VERIFY_ONLY || 'true';
+const verifyFlag = process.env.LEDGER_VERIFY_ONLY ?? 'true';
 getSiteProfile({ repository });
 if (!token || !['true','false'].includes(verifyFlag)) throw new Error('Missing trusted site token or invalid verification-only flag.');
 function requester(repo, credential) {
   if (!credential) throw new Error('Missing trusted repository token.');
   return async (path, options = {}) => {
     const response = await fetch('https://api.github.com/repos/' + repo + path, {
-      method: options.method || 'GET', redirect: 'error', signal: AbortSignal.timeout(25000),
+      method: options.method || 'GET', redirect: 'error', signal: AbortSignal.timeout(Math.min(25000, options.timeoutMs ?? 25000)),
       headers: { accept: 'application/vnd.github+json', authorization: 'Bearer ' + credential, 'content-type': 'application/json', 'x-github-api-version': '2022-11-28', 'user-agent': 'wilbert-post-ledger' },
       ...(options.body ? { body: JSON.stringify(options.body) } : {}),
     });
@@ -20,10 +20,23 @@ function requester(repo, credential) {
     return response.json();
   };
 }
-const fetchText = async url => {
-  const response = await fetch(url, {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000),headers:{'cache-control':'no-cache'}});
+const fetchText = async (url, options = {}) => {
+  const response = await fetch(url, {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(Math.min(15000, options.timeoutMs ?? 15000)),headers:{'cache-control':'no-cache'}});
   if (!response.ok) throw new Error('Public verification HTTP ' + response.status);
-  return response.text();
+  const limit = new URL(url).pathname === '/deployment.json' ? 65536 : 2097152;
+  if (Number(response.headers.get('content-length')) > limit || !response.body) throw new Error('Public response exceeds verification bound or is missing.');
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8', {fatal:true});
+  let size = 0, text = '';
+  try {
+    for (;;) {
+      const {done,value} = await reader.read();
+      if (done) return text + decoder.decode();
+      size += value.byteLength;
+      if (size > limit) throw new Error('Public response exceeds verification bound.');
+      text += decoder.decode(value,{stream:true});
+    }
+  } finally { await reader.cancel().catch(() => {}); }
 };
 try {
   const result = await closePostLedger({

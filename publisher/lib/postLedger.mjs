@@ -233,7 +233,7 @@ export class LedgerStageError extends Error {
 }
 
 const stageError = (code, message) => new LedgerStageError(code, message);
-const validSha = value => typeof value === 'string' && SHA.test(value);
+const validSha = value => typeof value === 'string' && SHA.test(value) && !/^0{40}$/.test(value);
 const ledgerEndpoint = '/contents/' + LEDGER_PATH;
 const refPath = branch => '/git/ref/heads/' + branch;
 const pinnedFile = (request, commit) => request(ledgerEndpoint + '?ref=' + commit);
@@ -329,7 +329,7 @@ function stableRecord(record, mainText) {
   // Preserve an already later canonical Last Updated date.
   const mainDate = mainText.match(/^Last Updated: (\d{4}-\d{2}-\d{2})$/m)?.[1];
   const mergedDate = new Date(record.mergedAt).toISOString().slice(0, 10);
-  if (!mainDate || !Number.isFinite(Date.parse(mainDate))) throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Canonical tracker date is missing or invalid.');
+  if (!mainDate || !Number.isFinite(Date.parse(mainDate)) || new Date(mainDate + 'T00:00:00Z').toISOString().slice(0, 10) !== mainDate) throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Canonical tracker date is missing or invalid.');
   return { ...record, date: mainDate > mergedDate ? mainDate : mergedDate };
 }
 
