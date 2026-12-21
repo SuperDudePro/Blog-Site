@@ -1,4 +1,4 @@
-import { classifyPublicResource } from './public-resource.mjs';
+import { classifyPublicResource, rawPublicPath } from './public-resource.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateBodyHtml } from './html-validator.mjs';
@@ -37,7 +37,8 @@ function sitemapRoutes(root) {
     [...xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)]
       .map((match) => {
         try {
-          return new URL(match[1]).pathname.replace(/\/+$/, '') || '/';
+          const resource = classifyPublicResource(root, rawPublicPath(match[1]));
+          return resource.kind === 'route' ? resource.decoded.replace(/\/+$/, '') || '/' : '';
         } catch {
           return '';
         }
@@ -48,10 +49,12 @@ function sitemapRoutes(root) {
 
 function localHrefPath(href) {
   if (!href || href.startsWith('#') || /^(?:mailto|tel):/i.test(href)) return null;
+  if (href.startsWith('//')) return undefined;
+  if (href.startsWith('/')) return rawPublicPath(href) ?? undefined;
   try {
-    const url = href.startsWith('/') ? new URL(href, CANONICAL_ORIGIN) : new URL(href);
+    const url = new URL(href);
     if (url.origin === CANONICAL_ORIGIN || url.origin === 'https://www.ourolddad.com') {
-      return url.pathname.replace(/\/+$/, '') || '/';
+      return rawPublicPath(href) ?? undefined;
     }
     return false;
   } catch {
@@ -86,7 +89,7 @@ function contactCtaEvidence(bodyHtml) {
   while ((anchor = anchorPattern.exec(bodyHtml)) !== null) {
     const hrefMatch = anchor[1].match(/\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i);
     const href = hrefMatch?.[1] ?? hrefMatch?.[2] ?? hrefMatch?.[3] ?? '';
-    if (localHrefPath(href) === '/contact') {
+    if (localHrefPath(href)?.replace?.(/\/+$/, '') === '/contact') {
       matches.push({ href, text: htmlText(anchor[2]) });
     }
   }
@@ -298,7 +301,7 @@ export function scanOurOldDad(root = process.cwd()) {
       } else if (local) {
         const resource = classifyPublicResource(root, local);
         if (resource.kind === 'invalid' || (resource.kind === 'asset' && !resource.source)
-            || (resource.kind === 'route' && routes.size && !routes.has(local))) {
+            || (resource.kind === 'route' && routes.size && !routes.has(resource.decoded.replace(/\/+$/, '') || '/'))) {
           add('link.internal.route', href, `Internal link is neither an existing public file nor a sitemap route: ${href}.`);
         }
       }

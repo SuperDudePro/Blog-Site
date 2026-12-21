@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
-import { classifyPublicResource, verifyBuiltPublicResource } from './public-resource.mjs';
+import { classifyPublicResource, rawPublicPath, verifyBuiltPublicResource } from './public-resource.mjs';
 
 const ORIGIN = 'https://ourolddad.com';
 const ROOT = process.cwd();
@@ -12,7 +12,7 @@ const sourceExts = new Set(['.css', '.html', '.js', '.jsx', '.md', '.mjs', '.ts'
 const rel = (path) => relative(ROOT, path).split(sep).join('/');
 const fail = (source, target, reason) => errors.push(`${source}: ${target} — ${reason}`);
 const normalizeRoute = (value) => {
-  let path = decodeURI(value || '/').replace(/\\/g, '/').replace(/\/{2,}/g, '/');
+  let path = value || '/';
   if (!path.startsWith('/')) path = `/${path}`;
   return path.length > 1 ? path.replace(/\/+$/, '') : path;
 };
@@ -48,7 +48,9 @@ for (const loc of locs) {
     const url = new URL(loc);
     if (url.origin !== ORIGIN) fail('public/sitemap.xml', loc, `wrong origin; expected ${ORIGIN}`);
     if (url.search || url.hash) fail('public/sitemap.xml', loc, 'sitemap URL contains a query or fragment');
-    const route = normalizeRoute(url.pathname);
+    const resource = classifyPublicResource(ROOT, rawPublicPath(loc));
+    if (resource.kind !== 'route') { fail('public/sitemap.xml', loc, 'non-editorial or unsafe sitemap route'); continue; }
+    const route = normalizeRoute(resource.decoded);
     if (routes.has(route)) fail('public/sitemap.xml', loc, 'duplicate normalized route');
     routes.add(route);
   } catch {
@@ -110,7 +112,8 @@ function validateTarget(source, raw) {
     try {
       const url = new URL(target);
       if (url.origin !== ORIGIN) return;
-      path = `${url.pathname}${url.search}${url.hash}`;
+      path = rawPublicPath(target);
+      if (path === null) return fail(source, target, 'malformed or unsafe public path');
     } catch {
       return fail(source, target, 'malformed absolute URL');
     }
@@ -118,8 +121,6 @@ function validateTarget(source, raw) {
   if (!path.startsWith('/')) return;
   const clean = path.split(/[?#]/)[0];
   if (clean.startsWith('/src/')) return;
-  let decoded;
-  try { decoded = decodeURI(clean); } catch { return fail(source, target, 'malformed percent encoding'); }
   const resource = classifyPublicResource(ROOT, clean);
   if (resource.kind === 'invalid') return fail(source, target, 'malformed or unsafe public path');
   if (resource.kind === 'asset') {
@@ -130,7 +131,7 @@ function validateTarget(source, raw) {
     }
     return;
   }
-  const route = normalizeRoute(decoded);
+  const route = normalizeRoute(resource.decoded);
   if (!routes.has(route)) fail(source, target, 'internal route is absent from the sitemap');
 }
 

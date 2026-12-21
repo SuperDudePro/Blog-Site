@@ -29,6 +29,12 @@ const urls = [
   ...posts.map((post) => ({ loc: `${siteUrl}/post/${post.slug}`, lastmod: post.publishedAt || today, changefreq: 'monthly', priority: '0.8' })),
 ];
 
+const seenUrls = new Set();
+for (const { loc } of urls) {
+  if (seenUrls.has(loc)) throw new Error(`Duplicate sitemap URL: ${loc}`);
+  seenUrls.add(loc);
+}
+
 const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((url) => `  <url>\n    <loc>${escapeXml(url.loc)}</loc>\n    ${url.lastmod ? `<lastmod>${escapeXml(url.lastmod)}</lastmod>\n    ` : ''}\n    <changefreq>${escapeXml(url.changefreq)}</changefreq>\n    <priority>${escapeXml(url.priority)}</priority>\n  </url>`).join('\n')}\n</urlset>\n`;
 const outPath = path.join(process.cwd(), 'public', 'sitemap.xml');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });

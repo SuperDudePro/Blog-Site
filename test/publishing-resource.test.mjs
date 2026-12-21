@@ -1,11 +1,19 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { classifyPublicResource, verifyBuiltPublicResource } from '../scripts/public-resource.mjs';
+import { classifyPublicResource, rawPublicPath, verifyBuiltPublicResource } from '../scripts/public-resource.mjs';
+
+// Both repositories must intentionally update this digest together.
+const CONTRACT_SHA256 = '2f28ebf2c5e8ee13f2c468600d3fafecfb429d12bd921d0b709d6a0afeb1a853';
+test('shared public-resource source matches reviewed cross-site contract digest', () => {
+  const source = fs.readFileSync(new URL('../scripts/public-resource.mjs', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  assert.equal(createHash('sha256').update(source).digest('hex'), CONTRACT_SHA256);
+});
 
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'publisher-resource-'));
@@ -33,7 +41,7 @@ test('physical download is an asset; built bytes must match source', t => {
 test('missing download cannot be classified as an editorial route', t => {
   const root = fixture(t);
   fs.writeFileSync(path.join(root, 'dist/index.html'), '<html>Fallback</html>');
-  for (const name of ['missing.pdf', 'missing.csv', 'missing.xlsx', 'missing.zip', 'tool.html']) {
+  for (const name of ['missing.pdf', 'missing.csv', 'missing.xlsx', 'missing.zip', 'tool.html', 'extensionless', 'novel.unknown']) {
     const resource = classifyPublicResource(root, '/downloads/' + name);
     assert.equal(resource.kind, 'asset');
     assert.equal(resource.source, null);
@@ -46,16 +54,40 @@ test('extensionless actual public files are assets; empty files fail', t => {
   assert.equal(classifyPublicResource(root, '/downloads/tool').kind, 'asset');
   fs.writeFileSync(path.join(root, 'public/downloads/empty.pdf'), '');
   assert.equal(classifyPublicResource(root, '/downloads/empty.pdf').source, null);
+  fs.writeFileSync(path.join(root, 'public/downloads/empty-tool'), '');
+  assert.deepEqual(classifyPublicResource(root, '/downloads/empty-tool'),
+    { kind: 'asset', source: null, decoded: '/downloads/empty-tool' });
+  fs.writeFileSync(path.join(root, 'public/contact'), '');
+  assert.equal(classifyPublicResource(root, '/contact').kind, 'asset');
+  assert.equal(classifyPublicResource(root, '/contact').source, null);
 });
 test('encoded path traversal and external symlink cannot satisfy a download', t => {
   const root = fixture(t);
   fs.writeFileSync(path.join(root, 'outside.pdf'), 'secret');
   fs.symlinkSync(path.join(root, 'outside.pdf'), path.join(root, 'public/downloads/symlink.pdf'));
-  assert.equal(classifyPublicResource(root, '/downloads/symlink.pdf').source, null);
-  for (const name of ['/downloads/%2e%2e/outside.pdf', '/downloads/%5Coutside.pdf', '/downloads/%00.pdf', '/downloads/%ZZ.pdf']) {
+  assert.equal(classifyPublicResource(root, '/downloads/symlink.pdf').kind, 'invalid');
+  for (const name of ['/downloads/%2e%2e/outside.pdf', '/downloads/%5Coutside.pdf', '/downloads/%00.pdf', '/downloads/%ZZ.pdf', '/posts%2Ffixture', '/downloads/%2fworksheet.csv', '/downloads/a//b']) {
     assert.equal(classifyPublicResource(root, name).kind, 'invalid');
   }
 });
+test('symlinked routes and ancestor directories cannot masquerade as files or pages', t => {
+  const root = fixture(t);
+  fs.symlinkSync(path.join(root, 'absent'), path.join(root, 'public/contact'));
+  assert.equal(classifyPublicResource(root, '/contact').kind, 'invalid');
+  fs.symlinkSync(path.join(root, 'dist/downloads'), path.join(root, 'public/other'));
+  assert.equal(classifyPublicResource(root, '/other/foo').kind, 'invalid');
+  fs.writeFileSync(path.join(root, 'public/downloads/report.csv'), 'data');
+  fs.symlinkSync(path.join(root, 'public/downloads/report.csv'), path.join(root, 'dist/downloads/report.csv'));
+  assert.equal(verifyBuiltPublicResource(root, classifyPublicResource(root, '/downloads/report.csv')), false);
+});
+
+test('raw path preserves encoded traversal for the classifier instead of URL-normalizing it', t => {
+  const root = fixture(t);
+  for (const href of ['/downloads/%2e%2e/contact#fragment', 'https://example.test/downloads/%2e%2e/contact?x=y']) {
+    assert.equal(classifyPublicResource(root, rawPublicPath(href)).kind, 'invalid');
+  }
+});
+
 test('encoded ordinary filenames are contained and exact', t => {
   const root = fixture(t);
   fs.writeFileSync(path.join(root, 'public/downloads/my file.pdf'), 'PDF');
@@ -63,6 +95,7 @@ test('encoded ordinary filenames are contained and exact', t => {
   const resource = classifyPublicResource(root, '/downloads/my%20file.pdf');
   assert.equal(resource.kind, 'asset');
   assert.equal(verifyBuiltPublicResource(root, resource), true);
+  assert.equal(classifyPublicResource(root, '/downloads/my%20file.pdf/').source, null);
 });
 
 function write(root, name, content) {
@@ -142,4 +175,44 @@ test('actual site and discovery validators accept protected route and raw downlo
   const invalid = xml.replace('</urlset>', '<url><loc>' + origin + '/downloads/report.csv</loc></url></urlset>');
   for (const directory of ['public', 'dist']) write(root, directory + '/sitemap.xml', invalid);
   result = discovery(); assert.notEqual(result.status, 0); assert.match(result.stderr, /non-editorial resource/);
+});
+
+test('canonical generator fails duplicate post or domain URL before writing the sitemap', t => {
+  const root = fixture(t);
+  write(root, 'public/sitemap.xml', 'previous snapshot');
+  if (life) {
+    write(root, 'src/data/domainsData.ts', 'const domains = [{"slug": "repeat"}, {"slug": "repeat"}];');
+    write(root, 'src/content/posts/fixture/meta.ts', 'export default {slug: "fixture", status: "Recent", publishedAt: "2026-11-07"};');
+  } else {
+    for (const dir of ['one', 'two']) write(root, 'src/content/posts/' + dir + '/index.ts',
+      'export default {slug: "repeat", title: "Fixture", section: "diary", publishedAt: "2026-11-07",};');
+  }
+  const result = run(root, 'generate-sitemap.mjs');
+  assert.notEqual(result.status, 0);
+  assert.match(result.stderr, /Duplicate sitemap URL/);
+  assert.equal(fs.readFileSync(path.join(root, 'public/sitemap.xml'), 'utf8'), 'previous snapshot');
+});
+
+test('built validators reject route collisions, encoded slashes, traversal and duplicate sitemap aliases', t => {
+  const { root, xml } = validatorFixture(t);
+  const site = () => run(root, 'validate-site.mjs');
+  const discovery = () => run(root, 'validate-discovery.mjs', origin, '--built');
+  for (const target of [postRoute.replace(/\/(fixture)$/, '%2F$1'), origin + '/downloads/%2e%2e' + postRoute]) {
+    write(root, 'src/link.tsx', 'const fixture = <a href="' + target + '">Link</a>;');
+    let result = site(); assert.notEqual(result.status, 0); assert.match(result.stderr, /malformed or unsafe public path/);
+  }
+  write(root, 'src/link.tsx', 'const fixture = <a href="' + postRoute.replace('fixture', '%66ixture') + '">Link</a>;');
+  let result = site(); assert.equal(result.status, 0, result.stderr);
+  write(root, 'public' + postRoute, '');
+  result = site(); assert.notEqual(result.status, 0); assert.match(result.stderr, /non-editorial or unsafe sitemap route/);
+  result = discovery(); assert.notEqual(result.status, 0); assert.match(result.stderr, /non-editorial resource/);
+  fs.rmSync(path.join(root, 'public' + postRoute));
+  fs.symlinkSync(path.join(root, 'missing'), path.join(root, 'public' + postRoute));
+  result = discovery(); assert.notEqual(result.status, 0); assert.match(result.stderr, /non-editorial resource/);
+  fs.rmSync(path.join(root, 'public' + postRoute));
+  for (const duplicate of [postRoute, postRoute.replace('fixture', '%66ixture')]) {
+    const bad = xml.replace('</urlset>', '<url><loc>' + origin + duplicate + '</loc></url></urlset>');
+    for (const directory of ['public', 'dist']) write(root, directory + '/sitemap.xml', bad);
+    result = discovery(); assert.notEqual(result.status, 0); assert.match(result.stderr, /duplicate route/);
+  }
 });
