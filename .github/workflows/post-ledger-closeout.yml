@@ -1,15 +1,19 @@
 name: Post ledger closeout
 
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
       pr_number:
-        description: Merged Publisher PR number to retry
+        description: Merged Publisher PR number to verify or retry
         required: true
         type: string
+      verify_only:
+        description: Verify canonical Wilbert main without creating a ledger stage (uncheck only for authorized staging)
+        required: true
+        default: true
+        type: boolean
 
 permissions:
   contents: read
@@ -17,20 +21,19 @@ permissions:
   statuses: write
 
 concurrency:
-  group: post-ledger-${{ github.event.pull_request.number || inputs.pr_number }}
+  group: post-ledger-main
   cancel-in-progress: false
+  queue: max
 
 jobs:
   reconcile:
-    if: >-
-      (github.event_name == 'pull_request_target' &&
-      github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository &&
-      startsWith(github.event.pull_request.head.ref, 'publisher/')) ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    if: github.ref == 'refs/heads/main'
     uses: ./.github/workflows/publisher-ledger-reusable.yml
     with:
-      pr_number: ${{ format('{0}', github.event.pull_request.number || inputs.pr_number) }}
+      pr_number: ${{ inputs.pr_number || '' }}
+      push_before: ${{ github.event.before || '' }}
+      push_after: ${{ github.event.after || '' }}
+      verify_only: ${{ github.event_name == 'workflow_dispatch' && inputs.verify_only }}
       implementation_ref: ${{ github.sha }}
     secrets:
       WILBERT_LEDGER_TOKEN: ${{ secrets.WILBERT_LEDGER_TOKEN }}

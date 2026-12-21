@@ -328,7 +328,7 @@ test('production verification never carries the bypass credential', async () => 
     const failed = await status(job);
     assert.equal(failed.payload.ledger.state, 'failed');
     assert.equal(failed.payload.publishingComplete, false);
-    statuses.set(mergeCommit, [{ context: 'Wilbert post ledger', state: 'success', creator: { login: 'github-actions[bot]', type: 'Bot' } }]);
+    statuses.set(mergeCommit, [{ context: 'Wilbert post ledger', state: 'success', description: 'Published-post ledger verified on Wilbert main; entry 085.', creator: { login: 'github-actions[bot]', type: 'Bot' } }]);
     return status(job);
   });
   assert.equal(result.status, 200, result.text);
@@ -337,3 +337,4 @@ test('production verification never carries the bypass credential', async () => 
   assert.equal(result.payload.publishingComplete, true);
   assert.deepEqual(web.received(BYPASS, SECRET), [], 'production requests must not carry the credential');
 });
+

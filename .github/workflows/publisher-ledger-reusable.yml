@@ -4,8 +4,21 @@ on:
   workflow_call:
     inputs:
       pr_number:
-        required: true
+        required: false
+        default: ''
         type: string
+      push_before:
+        required: false
+        default: ''
+        type: string
+      push_after:
+        required: false
+        default: ''
+        type: string
+      verify_only:
+        required: false
+        default: true
+        type: boolean
       implementation_ref:
         required: true
         type: string
@@ -21,8 +34,13 @@ permissions:
 jobs:
   reconcile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 45
     steps:
+      - name: Require pinned implementation
+        run: |
+          [[ "$IMPLEMENTATION_REF" =~ ^[0-9a-f]{40}$ ]]
+        env:
+          IMPLEMENTATION_REF: ${{ inputs.implementation_ref }}
       # Only the trusted, reviewed implementation is checked out, never a PR head.
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -37,5 +55,8 @@ jobs:
         env:
           SITE_REPOSITORY: ${{ github.repository }}
           PUBLISHING_PR_NUMBER: ${{ inputs.pr_number }}
+          LEDGER_PUSH_BEFORE: ${{ inputs.push_before }}
+          LEDGER_PUSH_AFTER: ${{ inputs.push_after }}
+          LEDGER_VERIFY_ONLY: ${{ inputs.verify_only }}
           GITHUB_TOKEN: ${{ github.token }}
           WILBERT_LEDGER_TOKEN: ${{ secrets.WILBERT_LEDGER_TOKEN }}

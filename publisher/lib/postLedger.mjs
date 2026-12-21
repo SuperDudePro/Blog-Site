@@ -19,7 +19,11 @@ const oneLine = (value, max = 1500) => {
   const cut = s.slice(0, max - 1);
   return cut.slice(0, cut.lastIndexOf(' ') > max / 2 ? cut.lastIndexOf(' ') : cut.length) + '…';
 };
-const siteName = profile => profile.id === 'our-old-dad' ? 'OurOldDad' : 'LifeEducation';
+const siteName = profile => {
+  if (profile.id === 'our-old-dad') return 'OurOldDad';
+  if (profile.id === 'lifeeducation') return 'LifeEducation';
+  throw new Error('Unsupported ledger site profile.');
+};
 const exactSite = value => clean(value).replace(/\s/g, '').toLowerCase();
 const field = (block, label) => block.match(new RegExp('^- ' + label + ': (.*)$', 'm'))?.[1] || '';
 const slugOf = block => field(block, 'Slug').replace(/^\x60|\x60$/g, '');
@@ -146,16 +150,30 @@ export function upsertLedger(source, record) {
 
 export function ledgerStatusFromStatuses(statuses) {
   const status = (Array.isArray(statuses) ? statuses : []).find(s => s.context === LEDGER_CONTEXT && s.creator?.login === 'github-actions[bot]' && s.creator?.type === 'Bot');
-  if (!status) return { state: 'pending', error: 'Waiting for automatic posts-ledger reconciliation.' };
-  if (status.state === 'success') return { state: 'success' };
-  if (status.state === 'failure' || status.state === 'error') return { state: 'failed', error: 'The post is live, but ledger reconciliation failed. Rerun the Post ledger closeout workflow.' };
-  return { state: 'pending', error: 'Posts-ledger reconciliation is running.' };
+  const desc = String(status?.description || '').trim();
+  if (!status) return { state: 'pending', code: 'LEDGER_WAITING', error: 'Waiting for automatic posts-ledger reconciliation.' };
+  if (status.state === 'success') {
+    if (desc === 'Non-public draft/placeholder; no published-ledger entry.') return { state: 'success', code: 'LEDGER_SKIPPED_NON_PUBLIC', skipped: true };
+    if (/^Published-post ledger verified on Wilbert main; entry \d{3,}\.$/.test(desc)) return { state: 'success', code: 'LEDGER_VERIFIED_ON_MAIN' };
+    // Backward-compatible actual success description emitted by the released old engine.
+    if (/^Published-post ledger verified; entry \d{3,}\.$/.test(desc)) return { state: 'success', code: 'LEDGER_LEGACY_VERIFIED' };
+    return { state: 'pending', code: 'LEDGER_UNRECOGNIZED_STATUS', error: 'Ledger success receipt was not recognized; verify or rerun closeout.' };
+  }
+  if (status.state === 'failure' || status.state === 'error') {
+    const code = desc.startsWith('Ledger staging branch diverged') ? 'LEDGER_BRANCH_DIVERGED'
+      : desc.startsWith('Ledger staging branch conflict') ? 'LEDGER_BRANCH_CONFLICT' : 'LEDGER_RECONCILE_FAILED';
+    return { state: 'failed', code, error: desc || 'The post is live, but ledger reconciliation failed. Rerun the Post ledger closeout workflow.' };
+  }
+  if (status.state === 'pending' && desc.startsWith('Staged on Wilbert publisher-ledger/reconcile-')) {
+    return { state: 'pending', code: 'LEDGER_STAGED_AWAITING_MERGE', error: desc };
+  }
+  return { state: 'pending', code: 'LEDGER_RUNNING', error: 'Posts-ledger reconciliation is running.' };
 }
 
 export function mergedManifest(repository, pull) {
   const profile = getSiteProfile({ repository });
   const job = jobFromPullRequest(repository, pull);
-  if (!job || pull.merged !== true || !pull.merged_at || pull.base?.ref !== 'main' || !SHA.test(pull.merge_commit_sha || '')) {
+  if (!job || pull.merged !== true || !pull.merged_at || pull.base?.ref !== 'main' || pull.base?.repo?.full_name !== repository || !Number.isFinite(Date.parse(pull.merged_at)) || !Number.isSafeInteger(pull.number) || pull.number < 1 || !SHA.test(pull.merge_commit_sha || '')) {
     throw new Error('Only a merged same-repository main Publisher PR can reconcile the ledger.');
   }
   const manifest = validateManifest(parseDirectManifest(pull.body));
@@ -206,30 +224,183 @@ export async function verifyLivePost({ repository, pull, request, fetchText, dat
   return { repository, profile, manifest, sourceText: sourceFiles.map(decodeFile).join('\n'), mergeCommit, prNumber: pull.number, mergedAt: pull.merged_at, date };
 }
 
-export async function reconcileLedger(record, request, { attempts = 5 } = {}) {
-  const endpoint = '/contents/' + LEDGER_PATH;
+export class LedgerStageError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.name = 'LedgerStageError';
+    this.code = code;
+  }
+}
+
+const stageError = (code, message) => new LedgerStageError(code, message);
+const validSha = value => typeof value === 'string' && SHA.test(value);
+const ledgerEndpoint = '/contents/' + LEDGER_PATH;
+const refPath = branch => '/git/ref/heads/' + branch;
+const pinnedFile = (request, commit) => request(ledgerEndpoint + '?ref=' + commit);
+
+export function ledgerBranchName(record) {
+  const profile = getSiteProfile(record?.manifest);
+  if (record?.profile?.id !== profile.id || record.profile.repository !== profile.repository
+      || !Number.isSafeInteger(record.prNumber) || record.prNumber < 1
+      || !validSha(record.mergeCommit) || !Number.isFinite(Date.parse(record.mergedAt))) {
+    throw stageError('LEDGER_INVALID_IDENTITY', 'Cannot derive ledger branch without verified site and PR identity.');
+  }
+  return 'publisher-ledger/reconcile-' + exactSite(siteName(profile)) + '-pr-' + record.prNumber;
+}
+
+function verifiedEntry(text, record, { exact = false, expectedId } = {}) {
+  const entry = blockEntries(text).entries.find(e => e.site === exactSite(siteName(record.profile)) && e.slug === record.manifest.slug);
+  if (!entry || (expectedId !== undefined && entry.id !== expectedId)) return null;
+  if (!/^(?:Featured|Recent); live publication verified$/.test(field(entry.block, 'Status'))) return null;
+  const evidence = field(entry.block, 'Publisher verification');
+  const match = evidence.match(/^PR #([1-9]\d*); merged at (\S+); merge ([0-9a-f]{40}); verified live canonical route and deployed source identity\.$/i);
+  if (!match || !Number.isFinite(Date.parse(match[2]))) return null;
+  const same = Number(match[1]) === record.prNumber && Date.parse(match[2]) === Date.parse(record.mergedAt)
+    && match[3].toLowerCase() === record.mergeCommit.toLowerCase();
+  return same || (!exact && Date.parse(match[2]) > Date.parse(record.mergedAt)) ? entry : null;
+}
+
+async function readHead(request, branch, optional = false) {
+  let data;
+  try { data = await request(refPath(branch)); }
+  catch (error) { if (optional && error?.status === 404) return null; throw error; }
+  if (data?.ref !== 'refs/heads/' + branch || data?.object?.type !== 'commit' || !validSha(data.object.sha)) {
+    throw stageError('LEDGER_REF_INVALID', 'Invalid exact ledger branch reference.');
+  }
+  return data.object.sha;
+}
+
+async function readCommit(request, commit) {
+  const data = await request('/git/commits/' + commit);
+  if (data?.sha !== commit || !validSha(data.tree?.sha) || !Array.isArray(data.parents) || data.parents.some(p => !validSha(p?.sha))) {
+    throw stageError('LEDGER_COMMIT_INVALID', 'Invalid ledger commit evidence.');
+  }
+  return data;
+}
+
+// Inspect the base tree lexically; never replace a symlink, executable or
+// other non-document entry. Non-recursive tree calls avoid truncated scans.
+async function assertLedgerBlob(request, rootTree, expectedBlob) {
+  let treeSha = rootTree;
+  const parts = LEDGER_PATH.split('/');
+  for (let i = 0; i < parts.length; i++) {
+    const tree = await request('/git/trees/' + treeSha);
+    if (tree?.sha !== treeSha || tree.truncated !== false || !Array.isArray(tree.tree)) {
+      throw stageError('LEDGER_TREE_INVALID', 'Incomplete ledger tree evidence.');
+    }
+    const entries = tree.tree.filter(e => e.path === parts[i]);
+    const entry = entries[0];
+    const last = i === parts.length - 1;
+    if (entries.length !== 1 || !validSha(entry?.sha)
+        || (last ? entry.type !== 'blob' || entry.mode !== '100644' : entry.type !== 'tree' || entry.mode !== '040000')) {
+      throw stageError('LEDGER_TREE_INVALID', 'Ledger is not a regular canonical document.');
+    }
+    if (last && entry.sha !== expectedBlob) throw stageError('LEDGER_TREE_INVALID', 'Ledger tree and file blob do not agree.');
+    treeSha = entry.sha;
+  }
+}
+
+// A stage must be one immutable child of pinned main with exactly the one
+// intended document changed. File equality alone cannot rule out foreign edits.
+async function verifyStagedCommit(request, base, stage, desired, record, expectedTree) {
+  const commit = await readCommit(request, stage);
+  if (commit.parents.length !== 1 || commit.parents[0].sha !== base) {
+    throw stageError('LEDGER_BRANCH_DIVERGED', 'Staging branch is not based on current Wilbert main; inspect before retrying.');
+  }
+  if (expectedTree && commit.tree.sha !== expectedTree) throw stageError('LEDGER_READBACK_MISMATCH', 'Stage commit tree differs from created tree.');
+  const comparison = await request('/compare/' + base + '...' + stage);
+  const files = comparison?.files;
+  if (comparison?.status !== 'ahead' || comparison.ahead_by !== 1 || comparison.behind_by !== 0
+      || comparison.total_commits !== 1 || !Array.isArray(files) || files.length !== 1
+      || files[0]?.filename !== LEDGER_PATH || files[0]?.status !== 'modified' || files[0].previous_filename) {
+    throw stageError('LEDGER_BRANCH_CONFLICT', 'Staging branch changes more than the intended ledger document.');
+  }
+  const file = await pinnedFile(request, stage);
+  const text = decodeFile(file);
+  if (text !== desired.content || !verifiedEntry(text, record, { exact: true, expectedId: desired.id })) {
+    throw stageError('LEDGER_BRANCH_CONFLICT', 'Staging branch differs from the deterministic ledger output; inspect without overwriting.');
+  }
+  await assertLedgerBlob(request, commit.tree.sha, file.sha);
+  return file.sha;
+}
+
+function stableRecord(record, mainText) {
+  // A retry tomorrow must not differ solely because the clock changed.
+  // Preserve an already later canonical Last Updated date.
+  const mainDate = mainText.match(/^Last Updated: (\d{4}-\d{2}-\d{2})$/m)?.[1];
+  const mergedDate = new Date(record.mergedAt).toISOString().slice(0, 10);
+  if (!mainDate || !Number.isFinite(Date.parse(mainDate))) throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Canonical tracker date is missing or invalid.');
+  return { ...record, date: mainDate > mergedDate ? mainDate : mergedDate };
+}
+
+export async function reconcileLedger(record, request, { attempts = 3, verifyOnly = false } = {}) {
+  const branch = ledgerBranchName(record);
+  if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) throw new Error('Invalid bounded ledger retry count.');
   for (let attempt = 0; attempt < attempts; attempt++) {
-    const old = await request(endpoint + '?ref=main');
-    const result = upsertLedger(decodeFile(old), record);
-    if (!result.changed) return result;
-    let saved;
+    const mainCommit = await readHead(request, 'main');
+    const mainFile = await pinnedFile(request, mainCommit);
+    const mainText = decodeFile(mainFile);
+
+    // A trusted canonical receipt takes precedence over derived metadata;
+    // human edits after a verified merge do not cause a rewrite.
+    const certified = verifiedEntry(mainText, record);
+    if (certified) {
+      const base = await readCommit(request, mainCommit);
+      await assertLedgerBlob(request, base.tree.sha, mainFile.sha);
+      if (await readHead(request, 'main') !== mainCommit) continue;
+      return { outcome: 'VERIFIED_ON_MAIN', changed: false, staged: false, id: certified.id, mainCommit };
+    }
+
+    if (verifyOnly) throw stageError('LEDGER_MAIN_NOT_VERIFIED', 'Canonical entry not verified; verification-only run made no ledger writes.');
+
+    const current = blockEntries(mainText).entries.find(e => e.site === exactSite(siteName(record.profile)) && e.slug === record.manifest.slug);
+    const currentEvidence = current && field(current.block, 'Publisher verification');
+    const previousDate = currentEvidence?.match(/merged at ([0-9TZ:.-]+);/)?.[1];
+    if (previousDate && Date.parse(previousDate) >= Date.parse(record.mergedAt)) {
+      throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Existing same/newer ledger receipt is inconsistent; inspect canonical main before staging.');
+    }
+    const desired = upsertLedger(mainText, stableRecord(record, mainText));
+    if (!desired.changed) throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Main entry unchanged without a verified receipt.');
+    const existing = await readHead(request, branch, true);
+    if (existing) {
+      if (existing === mainCommit) throw stageError('LEDGER_BRANCH_CONFLICT', 'Existing empty staging branch requires authorized inspection; no ref will be updated.');
+      const blob = await verifyStagedCommit(request, mainCommit, existing, desired, record);
+      if (await readHead(request, 'main') !== mainCommit) continue;
+      if (await readHead(request, branch) !== existing) throw stageError('LEDGER_BRANCH_TIP_MISMATCH', 'Staging branch changed during verification.');
+      return { outcome: 'STAGED_AWAITING_PR_MERGE', changed: false, staged: true, id: desired.id, branch, baseCommit: mainCommit, commit: existing, blob };
+    }
+
+    // Construct an isolated Git object before creating ANY ref. The Contents
+    // PUT API compares a blob, not the branch tip, so it could write over an
+    // advanced branch. The sole mutable operation here is create-ref (never
+    // PATCH, PUT, DELETE, force, PR creation, or a main write).
+    const base = await readCommit(request, mainCommit);
+    await assertLedgerBlob(request, base.tree.sha, mainFile.sha);
+    const tree = await request('/git/trees', { method: 'POST', body: {
+      base_tree: base.tree.sha,
+      tree: [{ path: LEDGER_PATH, mode: '100644', type: 'blob', content: desired.content }],
+    } });
+    if (!validSha(tree?.sha)) throw stageError('LEDGER_WRITE_NO_RECEIPT', 'Missing staged tree receipt.');
+    const created = await request('/git/commits', { method: 'POST', body: {
+      message: 'Publisher: stage ' + record.profile.targetSite + ' post ' + record.manifest.slug + ' (PR #' + record.prNumber + ')',
+      tree: tree.sha, parents: [mainCommit],
+    } });
+    if (!validSha(created?.sha)) throw stageError('LEDGER_WRITE_NO_RECEIPT', 'Missing staged commit receipt.');
+    const blob = await verifyStagedCommit(request, mainCommit, created.sha, desired, record, tree.sha);
+    if (await readHead(request, 'main') !== mainCommit) continue; // only unreferenced objects exist
+    let ref;
     try {
-      saved = await request(endpoint, { method: 'PUT', body: { message: 'Publisher: reconcile ' + record.profile.targetSite + ' post ' + record.manifest.slug, content: Buffer.from(result.content, 'utf8').toString('base64'), sha: old.sha, branch: 'main' } });
+      ref = await request('/git/refs', { method: 'POST', body: { ref: 'refs/heads/' + branch, sha: created.sha } });
     } catch (error) {
-      if ([409, 422].includes(error.status) && attempt + 1 < attempts) continue;
+      if ([409, 422].includes(error?.status) && attempt + 1 < attempts) continue;
       throw error;
     }
-    if (!SHA.test(saved?.commit?.sha || '') || !SHA.test(saved?.content?.sha || '')) throw new Error('Ledger write returned no commit evidence.');
-    const readback = await request(endpoint + '?ref=' + saved.commit.sha);
-    if (readback.sha !== saved.content.sha || decodeFile(readback) !== result.content) throw new Error('Ledger write readback did not match.');
-    // Re-read current main; another publisher may have appended a different
-    // post since our CAS write, but our exact identity must remain present.
-    const current = decodeFile(await request(endpoint + '?ref=main'));
-    const found = blockEntries(current).entries.find(e => e.site === exactSite(siteName(record.profile)) && e.slug === record.manifest.slug);
-    const verified = found && field(found.block, 'Publisher verification');
-    const verifiedAt = verified && verified.match(/merged at ([0-9TZ:.-]+);/)?.[1];
-    if (!found || found.id !== result.id || (!String(verified || '').includes('merge ' + record.mergeCommit + ';') && !(Date.parse(verifiedAt) > Date.parse(record.mergedAt)))) throw new Error('Verified ledger entry not present on current main.');
-    return { ...result, commit: saved.commit.sha };
+    if (ref?.ref !== 'refs/heads/' + branch || ref?.object?.sha !== created.sha || ref?.object?.type !== 'commit') {
+      throw stageError('LEDGER_WRITE_NO_RECEIPT', 'Missing exact stage ref receipt.');
+    }
+    if (await readHead(request, branch) !== created.sha) throw stageError('LEDGER_BRANCH_TIP_MISMATCH', 'Staging branch tip failed readback.');
+    if (await readHead(request, 'main') !== mainCommit) throw stageError('LEDGER_BRANCH_DIVERGED', 'Wilbert main advanced while staging; inspect before promotion.');
+    return { outcome: 'STAGED_AWAITING_PR_MERGE', changed: true, staged: true, id: desired.id, branch, baseCommit: mainCommit, commit: created.sha, blob };
   }
-  throw new Error('Ledger was concurrently changed; rerun closeout.');
+  throw stageError('LEDGER_CONCURRENT_RETRY_EXHAUSTED', 'Ledger changed during bounded staging retries; inspect and rerun.');
 }

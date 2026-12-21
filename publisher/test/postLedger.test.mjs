@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { resolveMergedPublisherPulls, closePostLedger } from '../lib/postLedgerCloseout.mjs';
 import { getSiteProfile } from '../siteProfiles.mjs';
-import { upsertLedger, ledgerStatusFromStatuses, mergedManifest, reconcileLedger, verifyLivePost } from '../lib/postLedger.mjs';
+import { upsertLedger, ledgerStatusFromStatuses, mergedManifest, reconcileLedger, verifyLivePost, LEDGER_PATH, ledgerBranchName } from '../lib/postLedger.mjs';
 const sha = 'a'.repeat(40), merge = 'b'.repeat(40), deployed = 'c'.repeat(40);
 const date = '2026-11-26', mergedAt = date + 'T08:00:00Z';
 const tracker = '# Blog Post Tracker\n\nVersion: 1.4\nLast Updated: 2026-11-25\n\n## Inventory Count Checkpoint — 2026-11-25\n\n- prior count\n\n## Our Old Dad Editorial Categories — Site Handoff\n\n- Published Junk Drawer entries: none.\n\n## Current Social-Ready Index\n\n### 001 — Legacy\n- Site: OurOldDad\n- Status: Legacy / unverified\n- Slug: \x60legacy\x60\n\n### 084 — Existing\n- Site: OurOldDad\n- Status: Recent\n- Slug: \x60existing\x60\n- Synopsis: hand-authored synopsis\n- Social angles/hooks: hand-authored hooks\n\n## Placeholder / Not Social-Ready\n\n### Draft\n- Slug: \x60draft\x60\n\n## Change Log\n- old\n';
@@ -10,7 +12,7 @@ const make = (kind = 'ood', slug = 'new-post') => {
   const manifest = { targetSite: profile.targetSite, repository: profile.repository, title: 'New title', slug, excerpt: 'Excerpt of the article.', publishedAt: date, status: 'Recent', ...(kind === 'ood' ? { section: 'diary', format: 'junk-drawer' } : { topic: 'Domains', tags: ['LifeEducation'] }), canonicalUrl: profile.canonicalPrefix + slug, destinationPath: 'src/content/posts/' + slug + '/', buildCommand: profile.buildCommand, images: ['card','hero'].map(role => ({ role, file: profile.imageDirectory + role + '-image.webp', alt: role, caption: null, sha256: 'd'.repeat(64) })) };
   const sourceText = Object.entries(manifest).filter(([k,v]) => typeof v === 'string').map(([k,v]) => k + ': ' + JSON.stringify(v) + ',').join('\n') + '\n<h2>What changed</h2><p>This is a sufficiently long paragraph to derive an editorial extract from the published source.</p>';
   const body = '- Site profile: **' + manifest.targetSite + '**\n- Slug: \x60' + slug + '\x60\n- Destination: \x60' + manifest.destinationPath + '\x60\n- Canonical URL: ' + manifest.canonicalUrl + '\n- Handoff method: **Direct GitHub**\n\n## Publisher manifest\n\x60\x60\x60json\n' + JSON.stringify(manifest) + '\n\x60\x60\x60';
-  const pull = { number: 12, title: 'Publish ' + manifest.title, body, merged: true, merged_at: mergedAt, merge_commit_sha: merge, base: { ref: 'main' }, head: { repo: { full_name: profile.repository }, ref: 'publisher/' + slug, sha }, html_url: 'https://github.com/' + profile.repository + '/pull/12' };
+  const pull = { number: 12, title: 'Publish ' + manifest.title, body, merged: true, merged_at: mergedAt, merge_commit_sha: merge, base: { ref: 'main', repo: { full_name: profile.repository } }, head: { repo: { full_name: profile.repository }, ref: 'publisher/' + slug, sha }, html_url: 'https://github.com/' + profile.repository + '/pull/12' };
   return { profile, manifest, sourceText, mergeCommit: merge, prNumber: 12, mergedAt, date, pull };
 };
 test('appends after last number, preserves placeholders and is idempotent', () => {
@@ -69,25 +71,13 @@ test('live verifier requires marker, source identity, canonical article, and exc
   const r=make('life');r.pull.body=r.pull.body.replace('"status":"Recent"','"status":"Draft"');
   assert.deepEqual(await verifyLivePost({repository:r.profile.repository,pull:r.pull,request:async()=>{throw Error('no network expected')},fetchText:async()=>{},date}),{skipped:true});
 });
-test('CAS retries, verified readback, and idempotency avoid lost writes', async () => {
-  let content=tracker, hash=sha, puts=0;
-  const request=async (path,opts={})=>{
-    if(opts.method==='PUT'){
-      puts++; if(puts===1)throw Object.assign(Error('conflict'),{status:409});
-      assert.equal(opts.body.sha,hash); content=Buffer.from(opts.body.content,'base64').toString();hash=deployed;
-      return {commit:{sha:merge},content:{sha:hash}};
-    }
-    return file(content,hash);
-  };
-  const result=await reconcileLedger(make(),request);
-  assert.equal(result.id,85);assert.equal(puts,2);
-  assert.equal((await reconcileLedger(make(),request)).changed,false);assert.equal(puts,2);
-});
 test('only verified GitHub Actions ledger status can finish publishing', () => {
-  const good={context:'Wilbert post ledger',state:'success',creator:{login:'github-actions[bot]',type:'Bot'}};
+  const good={context:'Wilbert post ledger',state:'success',description:'Published-post ledger verified on Wilbert main; entry 085.',creator:{login:'github-actions[bot]',type:'Bot'}};
   assert.equal(ledgerStatusFromStatuses([]).state,'pending');
   assert.equal(ledgerStatusFromStatuses([{...good,creator:{login:'someone'}}]).state,'pending');
   assert.equal(ledgerStatusFromStatuses([good]).state,'success');
+  assert.equal(ledgerStatusFromStatuses([{...good,description:''}]).state,'pending');
+  assert.equal(ledgerStatusFromStatuses([{...good,state:'pending',description:'Staged on Wilbert publisher-ledger/reconcile-ourolddad-pr-12; entry 085.'}]).code,'LEDGER_STAGED_AWAITING_MERGE');
   assert.equal(ledgerStatusFromStatuses([{...good,state:'failure'}]).state,'failed');
 });
 
@@ -100,4 +90,224 @@ test('curated series enrichment survives same-section reconciliation', () => {
 
 test('missing tracker identity fails closed', () => {
   assert.throws(() => upsertLedger(tracker.replace('- Site: OurOldDad','- Site: unknown'),make()),/identity is incomplete/);
+});
+
+const hash = x => createHash('sha1').update(JSON.stringify(x)).digest('hex');
+const fail404 = () => { throw Object.assign(new Error('not found'), {status:404}); };
+function fakeLedger(initial = tracker) {
+  const refs = new Map(), commits = new Map(), trees = new Map(), writes = [], reads = [];
+  const blobs = new Map();
+  const buildTree = (content, extra = {}, mode = '100644') => {
+    const blob = hash(content); blobs.set(blob, content);
+    const child = [{path:LEDGER_PATH.split('/')[1], mode,type:'blob',sha:blob}];
+    const childSha = hash(child); trees.set(childSha,{sha:childSha,truncated:false,tree:child});
+    const root = [{path:LEDGER_PATH.split('/')[0],mode:'040000',type:'tree',sha:childSha},...Object.entries(extra).map(([path,value])=>({path,mode:'100644',type:'blob',sha:hash(value)}))];
+    const tree = hash(root); trees.set(tree,{sha:tree,truncated:false,tree:root});
+    return {tree,blob,content,extra,mode};
+  };
+  const commit = (tree, parents) => {
+    const id = hash([tree.tree,parents]); commits.set(id,{...tree,sha:id,parents:parents.map(sha=>({sha}))}); return id;
+  };
+  refs.set('main',commit(buildTree(initial),[]));
+  const state = {
+    refs, commits, trees, writes, reads,
+    hook: null,
+    get main(){return refs.get('main');},
+    get content(){return commits.get(refs.get('main')).content;},
+    advance(content = state.content, extra = commits.get(state.main).extra, mode='100644'){refs.set('main',commit(buildTree(content,extra,mode),[state.main]));},
+    makeBranch(branch, content, extra={}, parent=state.main, mode='100644'){refs.set(branch,commit(buildTree(content,extra,mode),[parent]));},
+    promote(branch){refs.set('main',refs.get(branch));},
+    async request(path, opts={}) {
+      if (state.hook) await state.hook(path,opts);
+      if (!opts.method || opts.method === 'GET') {
+        reads.push(path);
+        if(path.startsWith('/git/ref/heads/')) {
+          const branch=path.slice('/git/ref/heads/'.length), id=refs.get(branch);
+          if (!id) return fail404();
+          return {ref:'refs/heads/'+branch,object:{sha:id,type:'commit'}};
+        }
+        if(path.startsWith('/git/commits/')) {
+          const c=commits.get(path.split('/').at(-1)); if(!c)return fail404();
+          return {sha:c.sha,tree:{sha:c.tree},parents:c.parents};
+        }
+        if(path.startsWith('/git/trees/')) return trees.get(path.split('/').at(-1))||fail404();
+        if(path.startsWith('/contents/'+LEDGER_PATH+'?ref=')) {
+          const c=commits.get(path.split('?ref=')[1]); if(!c)return fail404();return file(c.content,c.blob);
+        }
+        if(path.startsWith('/compare/')){
+          const [base,head]=path.slice(9).split('...'), a=commits.get(base),b=commits.get(head);
+          assert.ok(a&&b);
+          const files=[];
+          if(a.content!==b.content||a.mode!==b.mode)files.push({filename:LEDGER_PATH,status:'modified'});
+          for(const k of new Set([...Object.keys(a.extra),...Object.keys(b.extra)]))if(a.extra[k]!==b.extra[k])files.push({filename:k,status:'modified'});
+          return {status:'ahead',ahead_by:1,behind_by:0,total_commits:1,files};
+        }
+        throw new Error('unexpected read '+path);
+      }
+      writes.push({path,method:opts.method,body:opts.body});
+      assert.equal(opts.method,'POST');
+      if(path==='/git/trees'){
+        const base=[...commits.values()].find(x=>x.tree===opts.body.base_tree);
+        assert.ok(base);assert.equal(opts.body.tree.length,1);assert.equal(opts.body.tree[0].path,LEDGER_PATH);
+        const entry=opts.body.tree[0];
+        assert.equal(entry.mode,'100644');assert.equal(entry.type,'blob');
+        return {sha:buildTree(entry.content,base.extra).tree};
+      }
+      if(path==='/git/commits'){
+        const [parent]=opts.body.parents;assert.equal(opts.body.parents.length,1);
+        const base=commits.get(parent), root=trees.get(opts.body.tree);
+        const child = trees.get(root.tree.find(e=>e.type==='tree').sha);
+        const blob=child.tree[0].sha, content=blobs.get(blob);
+        return {sha:commit({tree:root.sha,blob,content,extra:base.extra,mode:child.tree[0].mode},[parent])};
+      }
+      if(path==='/git/refs'){
+        assert.match(opts.body.ref,/^refs\/heads\/publisher-ledger\/reconcile-(?:ourolddad|lifeeducation)-pr-[1-9]\d*$/);
+        const branch=opts.body.ref.slice('refs/heads/'.length);
+        if(refs.has(branch))throw Object.assign(new Error('exists'),{status:422});
+        assert.ok(commits.has(opts.body.sha));
+        refs.set(branch,opts.body.sha);
+        return {ref:opts.body.ref,object:{sha:opts.body.sha,type:'commit'}};
+      }
+      throw new Error('unexpected write '+path);
+    }
+  };
+  state.request=state.request.bind(state);
+  return state;
+}
+
+test('new isolated stage, retry tomorrow, then verified canonical main: exactly three staging writes', async () => {
+  for (const kind of ['ood','life']) {
+    const r=make(kind), git=fakeLedger(), main=git.main;
+    const first=await reconcileLedger(r,git.request);
+    assert.equal(first.outcome,'STAGED_AWAITING_PR_MERGE');
+    assert.equal(first.branch,ledgerBranchName(r));
+    assert.equal(git.main,main); assert.equal(git.content,tracker);
+    assert.deepEqual(git.writes.map(w=>w.path),['/git/trees','/git/commits','/git/refs']);
+    const second=await reconcileLedger({...r,date:'2026-12-20'},git.request);
+    assert.equal(second.changed,false);assert.equal(second.commit,first.commit);assert.equal(git.writes.length,3);
+    git.promote(first.branch);
+    const third=await reconcileLedger(r,git.request,{verifyOnly:true});
+    assert.equal(third.outcome,'VERIFIED_ON_MAIN');assert.equal(third.id,85);assert.equal(git.writes.length,3);
+  }
+});
+test('verification-only absent record is zero-write; main receipt with human edits is zero-write',async()=>{
+  const r=make(),git=fakeLedger();
+  await assert.rejects(reconcileLedger(r,git.request,{verifyOnly:true}),{code:'LEDGER_MAIN_NOT_VERIFIED'});
+  assert.equal(git.writes.length,0);
+  const canonical=upsertLedger(tracker,r).content.replace('Source-derived extract:','Owner-edited synopsis:');
+  const existing=fakeLedger(canonical);
+  assert.equal((await reconcileLedger(r,existing.request)).outcome,'VERIFIED_ON_MAIN');
+  assert.equal(existing.writes.length,0);
+});
+test('newer verified canonical receipt is not rolled back; same-date conflicting receipt fails closed',async()=>{
+  const r=make(),latest={...r,prNumber:13,mergedAt:'2026-11-27T00:00:00Z',mergeCommit:deployed,date:'2026-11-27'};
+  const newer=fakeLedger(upsertLedger(tracker,latest).content);
+  assert.equal((await reconcileLedger(r,newer.request)).outcome,'VERIFIED_ON_MAIN');assert.equal(newer.writes.length,0);
+  const conflict=fakeLedger(upsertLedger(tracker,{...r,mergeCommit:deployed}).content);
+  await assert.rejects(reconcileLedger(r,conflict.request),{code:'LEDGER_MAIN_VERIFY_FAILED'});
+  assert.equal(conflict.writes.length,0);
+});
+test('stale and foreign stage branches are preserved; never overwritten',async()=>{
+  const r=make(),branch=ledgerBranchName(r),git=fakeLedger();
+  await reconcileLedger(r,git.request);
+  const staged=git.refs.get(branch);
+  git.advance(git.content,{other:'human edit'});
+  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_DIVERGED'});
+  assert.equal(git.refs.get(branch),staged);assert.equal(git.writes.length,3);
+  const foreign=fakeLedger();
+  foreign.makeBranch(branch,upsertLedger(tracker,r).content,{other:'foreign change'});
+  const foreignTip=foreign.refs.get(branch);
+  await assert.rejects(reconcileLedger(r,foreign.request),{code:'LEDGER_BRANCH_CONFLICT'});
+  assert.equal(foreign.refs.get(branch),foreignTip);assert.equal(foreign.writes.length,0);
+  const tampered=fakeLedger();
+  tampered.makeBranch(branch,upsertLedger(tracker,r).content+'\nforeign edit\n');
+  await assert.rejects(reconcileLedger(r,tampered.request),{code:'LEDGER_BRANCH_CONFLICT'});
+  assert.equal(tampered.writes.length,0);
+});
+test('concurrent main advance before ref creation rebuilds from new main, preserves human edit',async()=>{
+  const r=make(),git=fakeLedger();
+  let advanced=false;
+  git.hook=(path,opts)=>{if(!advanced&&path==='/git/commits'&&opts.method==='POST'){advanced=true;git.advance(git.content.replace('- old','- owner edit'));}};
+  const result=await reconcileLedger(r,git.request);
+  assert.equal(result.baseCommit,git.main);assert.equal(git.writes.filter(w=>w.path==='/git/refs').length,1);
+  assert.match(git.commits.get(result.commit).content,/- owner edit/);
+});
+test('ref race with foreign stage never updates or deletes it',async()=>{
+  const r=make(),git=fakeLedger(),branch=ledgerBranchName(r);
+  let raced=false;
+  git.hook=(path,opts)=>{if(!raced&&path==='/git/refs'&&opts.method==='POST'){raced=true;git.makeBranch(branch,tracker+'\nforeign\n');}};
+  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_CONFLICT'});
+  assert.match(git.commits.get(git.refs.get(branch)).content,/foreign/);
+  assert.equal(git.writes.every(w=>w.method==='POST'),true);
+});
+test('main advances after stage creation holds without claiming completion',async()=>{
+  const r=make(),git=fakeLedger();
+  let advanced=false;
+  git.hook=(path,opts)=>{if(!advanced&&path==='/git/ref/heads/'+ledgerBranchName(r)&&git.refs.has(ledgerBranchName(r))){advanced=true;git.advance(git.content+'\nowner\n');}};
+  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_DIVERGED'});
+  assert.equal(git.writes.filter(w=>w.path==='/git/refs').length,1);
+});
+test('non-regular canonical ledger file fails closed before Git object writes',async()=>{
+  const r=make(),git=fakeLedger();
+  git.advance(git.content,{},'120000');
+  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_TREE_INVALID'});
+  assert.equal(git.writes.length,0);
+});
+const before='1'.repeat(40), after='2'.repeat(40);
+function fakeSite(records, {seen=[merge],associated=records.map(r=>({number:r.pull.number})),comparison={}, main=after}={}) {
+  const statuses=[];
+  async function request(path,opts={}){
+    if(path.startsWith('/statuses/')){assert.equal(opts.method,'POST');statuses.push({commit:path.slice(10),...opts.body});return {};}
+    if(path==='/git/ref/heads/main')return {ref:'refs/heads/main',object:{sha:main,type:'commit'}};
+    if(path==='/compare/'+before+'...'+after)return {status:'ahead',behind_by:0,ahead_by:seen.length,total_commits:seen.length,commits:seen.map(sha=>({sha})),...comparison};
+    if(path.startsWith('/compare/'))return {status:'ahead',ahead_by:1,behind_by:0};
+    if(path.startsWith('/commits/'))return associated;
+    if(path.startsWith('/pulls/'))return records.find(r=>r.pull.number===Number(path.split('/').at(-1)))?.pull;
+    const r=records.find(r=>path.includes(r.manifest.destinationPath.replace(/\/$/,'')));
+    if(r&&path.startsWith('/contents/'))return /(?:index\.ts|meta\.ts)/.test(path)?file(r.sourceText):[{name:'source',type:'file',sha}];
+    throw new Error('unexpected site request '+path);
+  }
+  const fetchText=async url=>url.includes('/deployment.json')?JSON.stringify({commit:deployed}):'<html><head><title>New title</title><link rel="canonical" href="'+records[0].manifest.canonicalUrl+'"></head><body><article data-static-post>Article</article></body></html>';
+  return {request,fetchText,statuses};
+}
+test('push resolver selects exact merged PRs; ignores unrelated merge and unrelated push',async()=>{
+  const r=make(),other=make('ood','other');other.pull={...other.pull,number:13,merge_commit_sha:sha,head:{...other.pull.head,ref:'feature/other'}};
+  const site=fakeSite([r,other],{seen:[merge,after]});
+  const params={repository:r.profile.repository,request:site.request,pushBefore:before,pushAfter:after};
+  assert.deepEqual((await resolveMergedPublisherPulls(params)).map(p=>p.number),[12]);
+  assert.deepEqual(await resolveMergedPublisherPulls({...params,request:fakeSite([r],{seen:[after]}).request}),[]);
+  assert.equal((await resolveMergedPublisherPulls({repository:r.profile.repository,request:site.request,prNumber:'12'}))[0].number,12);
+});
+test('push resolver fails closed for zero-before, truncated compare, full page and wrong explicit PR',async()=>{
+  const r=make(),params={repository:r.profile.repository,pushBefore:before,pushAfter:after};
+  for(const request of [
+    fakeSite([r],{seen:[merge,after],comparison:{total_commits:3}}).request,
+    fakeSite([r],{seen:[merge,after],associated:Array(100).fill({number:12})}).request,
+    fakeSite([r],{seen:[merge]}).request,
+  ])await assert.rejects(resolveMergedPublisherPulls({...params,request}),/Unproven/);
+  await assert.rejects(resolveMergedPublisherPulls({...params,pushBefore:'0'.repeat(40),request:fakeSite([r]).request}),/Unproven/);
+  await assert.rejects(resolveMergedPublisherPulls({repository:r.profile.repository,request:fakeSite([r]).request,prNumber:'012'}),/Unproven/);
+});
+test('multiple distinct eligible merged PRs returned in deterministic order; duplicate identity fails',async()=>{
+  const r=make(),other=make('ood','another');other.pull={...other.pull,number:13,merge_commit_sha:after,merged_at:'2026-11-27T00:00:00Z'};
+  const params={repository:r.profile.repository,pushBefore:before,pushAfter:after};
+  assert.deepEqual((await resolveMergedPublisherPulls({...params,request:fakeSite([other,r],{seen:[merge,after]}).request})).map(p=>p.number),[12,13]);
+  const duplicate=make();duplicate.pull={...duplicate.pull,number:13,merge_commit_sha:after};
+  await assert.rejects(resolveMergedPublisherPulls({...params,request:fakeSite([r,duplicate],{seen:[merge,after]}).request}),/Unproven/);
+});
+test('orchestrator pending stage then canonical success, nonpublic and failed-live never use ledger token',async()=>{
+  const r=make(),git=fakeLedger(),site=fakeSite([r]);
+  const options={repository:r.profile.repository,request:site.request,fetchText:site.fetchText,prNumber:'12',createLedgerRequest:()=>git.request,date,retries:1,sleep:async()=>{},log:()=>{}};
+  const res=await closePostLedger(options);
+  assert.equal(res.ok,true);assert.deepEqual(site.statuses.map(s=>s.state),['pending','pending']);
+  git.promote(res.results[0].branch);
+  const final=await closePostLedger({...options,verifyOnly:true});
+  assert.equal(final.results[0].outcome,'VERIFIED_ON_MAIN');assert.equal(site.statuses.at(-1).state,'success');assert.equal(git.writes.length,3);
+  const noToken=()=>{throw new Error('must not instantiate ledger requester');};
+  const failed=await closePostLedger({...options,createLedgerRequest:noToken,fetchText:async()=>'<html>bad</html>'});
+  assert.equal(failed.results[0].code,'LIVE_NOT_VERIFIED');assert.equal(site.statuses.at(-1).state,'failure');
+  const draft=make('life');draft.pull.body=draft.pull.body.replace('"status":"Recent"','"status":"Draft"');
+  const draftSite=fakeSite([draft]);
+  const skip=await closePostLedger({...options,repository:draft.profile.repository,request:draftSite.request,fetchText:async()=>{throw Error('not needed')},createLedgerRequest:noToken});
+  assert.equal(skip.results[0].outcome,'SKIPPED_NON_PUBLIC');assert.equal(draftSite.statuses.length,1);
 });
