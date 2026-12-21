@@ -64,24 +64,69 @@ try {
     try {
       await playlistPage.goto(origin + '/playlists', { waitUntil: 'domcontentloaded' });
       await playlistPage.locator('.playlist-directory__card').first().waitFor({ timeout: 16000 });
-      const cards = () => playlistPage.locator('.playlist-directory__card').count();
-      assert.equal(await cards(), 18, 'Playlists: all 18 reviewed unique owned playlists should display initially');
-      const livingPlaylist = playlistPage.locator('.playlist-directory__card').filter({ has: playlistPage.getByRole('heading', { name: '2000 or So Things', exact: true }) });
+      const cardLocator = playlistPage.locator('.playlist-directory__card');
+      const cards = () => cardLocator.count();
+      const allCount = await cards();
+      assert.ok(allCount >= 18, 'Playlists: retain at least the 18 reviewed unique playlists');
+      assert.equal(await playlistPage.locator('[role="status"]').filter({ hasText: 'Some music posts' }).count(), 0, 'Directory must load completely');
+      const readCardLinks = () => cardLocator.locator('.ood-playlist-player__actions a').evaluateAll(links => links.map(link => link.href));
+      const allLinks = await readCardLinks();
+      assert.equal(allLinks.length, allCount, 'Every card has a direct YouTube link');
+      assert.equal(new Set(allLinks).size, allCount, 'One card per playlist');
+      for (const href of allLinks) {
+        const url = new URL(href);
+        assert.equal(url.origin + url.pathname, 'https://www.youtube.com/playlist');
+        assert.match(url.searchParams.get('list') || '', /^PL[A-Za-z0-9_-]+$/);
+      }
+      const storyPaths = await cardLocator.locator('.playlist-directory__story a').evaluateAll(links => links.map(link => new URL(link.href).pathname));
+      assert.ok(storyPaths.length >= allCount && storyPaths.every(path => routes.includes(path)), 'Every card has a story link to a published route');
+      const artwork = await cardLocator.locator('.playlist-directory__artwork img').evaluateAll(async images =>
+        Promise.all(images.map(async img => {
+          img.loading = 'eager';
+          const loaded = await Promise.race([img.decode().then(() => true).catch(() => false), new Promise(resolve => setTimeout(() => resolve(false), 12000))]);
+          return { src: img.getAttribute('src'), ok: loaded && img.naturalWidth > 0 && Boolean(img.alt.trim()) };
+        }))
+      );
+      assert.equal(artwork.length, allCount, 'Every reviewed playlist card has artwork');
+      assert.deepEqual(artwork.filter(image => !image.ok), [], 'Playlist card images must decode and have alt text');
+      const livingPlaylist = cardLocator.filter({ has: playlistPage.getByRole('heading', { name: '2000 or So Things', exact: true }) });
       assert.equal(await livingPlaylist.count(), 1, 'The living playlist must retain one card');
       const historyLinks = await livingPlaylist.locator('.playlist-directory__story a').evaluateAll(links => links.map(link => new URL(link.href).pathname));
-      assert.deepEqual(historyLinks, [
-        '/post/2000-or-so-things',
-        '/post/2000-or-so-things-november-2026',
-        '/post/2000-or-so-things-thanksgiving-2026',
-      ], 'The original story and both updates must be linked in chronological order on the same card');
-      for (const [name, count] of [['Year', 4], ['Era', 2], ['Artist', 11], ['Straight Greats', 6], ['Miscellaneous', 1], ['All', 18]]) {
-        await playlistPage.getByRole('button', { name: new RegExp('^' + name + ' \\(') }).click();
-        assert.equal(await cards(), count, 'Playlist category ' + name + ' count');
+      assert.equal(historyLinks[0], '/post/2000-or-so-things');
+      const november = historyLinks.indexOf('/post/2000-or-so-things-november-2026');
+      const thanksgiving = historyLinks.indexOf('/post/2000-or-so-things-thanksgiving-2026');
+      assert.ok(november > 0 && thanksgiving > november, 'Retain reviewed updates in chronological order; allow future updates');
+      assert.equal(new Set(historyLinks).size, historyLinks.length, 'Do not repeat update links');
+      assert.ok(historyLinks.every(path => routes.includes(path)), 'Story and update links must exist in the sitemap');
+      const groupLinks = new Map();
+      // A reviewed minimum rather than exact legacy counts: adding a playlist
+      // or a living-playlist update must not break future publications.
+      for (const [name, minimum] of [['Year', 4], ['Era', 2], ['Artist', 11], ['Straight Greats', 6], ['Miscellaneous', 1], ['All', 18]]) {
+        const tab = playlistPage.getByRole('button', { name: new RegExp('^' + name + ' \\(') });
+        await tab.click();
+        const count = await cards();
+        assert.ok(count >= minimum, 'Playlist category ' + name + ' below reviewed minimum');
+        assert.equal(await tab.getAttribute('aria-pressed'), 'true', name + ' is selected');
+        assert.equal(await tab.innerText(), name + ' (' + count + ')', name + ' label matches rendered cards');
+        groupLinks.set(name, await readCardLinks());
         assert.ok(await playlistPage.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 4),
           'Playlists: mobile horizontal overflow in category ' + name);
       }
+      assert.deepEqual(groupLinks.get('All'), allLinks, 'All restores the original directory');
+      assert.ok(groupLinks.get('Straight Greats').every(link => groupLinks.get('Artist').includes(link)), 'Straight Greats are also discoverable under Artist');
       assert.equal(await playlistPage.locator('iframe').count(), 0, 'Playlists should not embed videos before the reader clicks play');
-      results.push({ route: '/playlists#interaction', status: 'pass', uniquePlaylists: 18, submitted: false });
+      // Verify click-to-load wiring in a fresh, signed-out browser without
+      // making the CI result depend on YouTube or claiming video playback.
+      await playlistPage.route('https://www.youtube-nocookie.com/**', route => route.fulfill({ status: 200, contentType: 'text/html', body: '<title>Embed request test</title>' }));
+      const embedUrl = 'https://www.youtube-nocookie.com/embed/videoseries?list=PLGWTRVSj7pzs';
+      const embedRequest = playlistPage.waitForRequest(request => request.url() === embedUrl, { timeout: 16000 });
+      await livingPlaylist.getByRole('button', { name: 'Load player for 2000 or So Things' }).click();
+      await embedRequest;
+      const player = livingPlaylist.locator('iframe');
+      await player.waitFor();
+      assert.equal(await player.getAttribute('src'), embedUrl);
+      assert.equal(await playlistPage.locator('iframe').count(), 1, 'Loading one player must not load every player');
+      results.push({ route: '/playlists#interaction', status: 'pass', uniquePlaylists: allCount, embedWiring: 'pass', externalPlaybackVerified: false, submitted: false });
     } catch (error) {
       errors.push({ route: '/playlists#interaction', message: error.message });
     } finally { await playlistPage.close(); }
