@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import {
   candidateBaseline,
   ctaAuditMarkdown,
@@ -227,4 +229,30 @@ test('obsolete baseline defects fail until removed', () => {
   baseline.status = 'reviewed';
   const repaired = scanOurOldDad(createRepo());
   assert(evaluateBaseline(repaired, baseline).some((value) => value.includes('obsolete baseline entry')));
+});
+
+test('canonical sitemap regeneration and post contract distinguish encoded routes from required raw downloads', (t) => {
+  const root = createRepo();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const post = path.join(root, 'src/content/posts/valid-post/index.ts');
+  fs.writeFileSync(path.join(root, 'public/sitemap.xml'), '<urlset><loc>https://ourolddad.com/old</loc></urlset>');
+  fs.mkdirSync(path.join(root, 'public/downloads'), { recursive: true });
+  const file = path.join(root, 'public/downloads/worksheet');
+  fs.writeFileSync(file, 'actual worksheet');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('Write to me.</a></p>',
+    'Write to me.</a></p><p><a href="/post/%76alid-post">Post</a><a href="/downloads/worksheet">Download</a></p>'));
+
+  const generator = fileURLToPath(new URL('../scripts/generate-sitemap.mjs', import.meta.url));
+  const generated = spawnSync(process.execPath, [generator], { cwd: root, encoding: 'utf8' });
+  assert.equal(generated.status, 0, generated.stderr);
+  assert.match(fs.readFileSync(path.join(root, 'public/sitemap.xml'), 'utf8'), /\/post\/valid-post/);
+  const linkDefects = () => scanOurOldDad(root).posts[0].defects.filter(x => x.ruleId === 'link.internal.route').map(x => x.signature);
+  assert.deepEqual(linkDefects(), []);
+  fs.writeFileSync(file, '');
+  assert.deepEqual(linkDefects(), ['/downloads/worksheet']);
+  fs.rmSync(file);
+  assert.deepEqual(linkDefects(), ['/downloads/worksheet']);
+  fs.writeFileSync(file, 'actual worksheet');
+  fs.writeFileSync(post, fs.readFileSync(post, 'utf8').replace('/post/%76alid-post', '/post%2Fvalid-post'));
+  assert.deepEqual(linkDefects(), ['/post%2Fvalid-post']);
 });

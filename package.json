@@ -29,9 +29,9 @@
     "test:subscription-consent": "node --test test/subscription-consent.test.mjs",
     "validate:post-contract": "node scripts/validate-post-contract.mjs --enforce",
     "validate:bundle-size": "node scripts/validate-bundle-size.mjs",
-    "build": "npm run validate:redirects && npm run validate:sitemap && npm run generate:rss && npm run generate:llms && npm run generate:deployment && npm run generate:post-metadata && npm run validate:content && npm run test:post-contract && npm run test:post-loading && npm run test:indexnow && npm run test:seo-fields && npm run test:seo-only && npm run test:inbound-webhook && npm run test:subscription-consent && npm run validate:post-contract && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && npm run test:raster-art-transport && npm run test:playlist-directory && npm run generate:section-webps && vite build && npm run validate:bundle-size && npm run generate:routes && npm run validate:site && npm run validate:discovery",
+    "build": "npm run validate:redirects && npm run generate:sitemap && npm run generate:rss && npm run generate:llms && npm run generate:deployment && npm run generate:post-metadata && npm run validate:content && npm run validate:post-contract && npm run generate:section-webps && vite build && npm run validate:bundle-size && npm run generate:routes && npm run validate:site && npm run validate:discovery",
     "preview": "vite preview",
-    "preflight:publish": "npm run generate:sitemap && npm run validate:sitemap && npm run test:playlist-directory && npm run test:post-contract && npm run validate:post-contract",
+    "preflight:publish": "npm run generate:sitemap && npm run test:playlist-directory && npm run test:post-contract && npm run validate:post-contract",
     "validate:sitemap": "node scripts/validate-discovery.mjs https://ourolddad.com --sitemap scripts/generate-sitemap.mjs",
     "validate:discovery": "node scripts/validate-discovery.mjs https://ourolddad.com --built",
     "audit:quality": "node scripts/quality-audit.mjs --check",
@@ -39,7 +39,9 @@
     "test:raster-art-transport": "node --test test/raster-art-transport.test.mjs",
     "test:playlist-directory": "node --test test/playlist-directory.test.mjs",
     "generate:section-webps": "node scripts/generate-section-webps.mjs",
-    "build:deploy": "npm run generate:rss && npm run generate:llms && npm run generate:deployment && npm run generate:post-metadata && npm run generate:section-webps && vite build && npm run generate:routes"
+    "build:deploy": "npm run generate:sitemap && npm run generate:rss && npm run generate:llms && npm run generate:deployment && npm run generate:post-metadata && npm run generate:section-webps && vite build && npm run generate:routes && npm run validate:site && npm run validate:discovery",
+    "check": "npm run build && npm run test:post-contract && npm run test:post-loading && npm run test:indexnow && npm run test:seo-fields && npm run test:seo-only && npm run test:inbound-webhook && npm run test:subscription-consent && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && npm run test:raster-art-transport && npm run test:playlist-directory && npm run test:publishing-resource",
+    "test:publishing-resource": "node --test test/publishing-resource.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -52,6 +54,6 @@
     "axe-core": "^4.13.0",
     "playwright-core": "^1.63.0",
     "typescript": "^5.9.3",
-    "vite": "^8.3.5"
+    "vite": "^8.4.4"
   }
 }

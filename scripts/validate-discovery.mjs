@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
+import { classifyPublicResource, rawPublicPath } from './public-resource.mjs';
 
 const [origin, mode, generator] = process.argv.slice(2);
 if (!origin || !['--sitemap', '--built'].includes(mode)) {
@@ -21,7 +22,9 @@ function sitemapRoutes(xml, label) {
   for (const match of xml.matchAll(/<loc>\s*([^<]+?)\s*<\/loc>/g)) {
     try {
       const url = new URL(decode(match[1].trim()));
-      const route = normalize(url.pathname);
+      const resource = classifyPublicResource(process.cwd(), rawPublicPath(decode(match[1].trim())));
+      if (resource.kind !== 'route') { fail(label, `non-editorial resource ${url.pathname} cannot be indexed as a page`); continue; }
+      const route = normalize(resource.decoded);
       if (url.origin !== origin || url.search || url.hash) fail(label, `invalid canonical URL ${url.href}`);
       if (routes.has(route)) fail(label, `duplicate route ${route}`);
       routes.add(route);
@@ -44,6 +47,10 @@ if (mode === '--sitemap') {
   for (const route of committed) if (!expected.has(route)) fail('public/sitemap.xml', `obsolete route ${route}`);
 } else {
   const routes = sitemapRoutes(source, 'public/sitemap.xml');
+  const distSitemap = resolve('dist/sitemap.xml');
+  if (!existsSync(distSitemap) || readFileSync(distSitemap, 'utf8') !== source) {
+    fail('dist/sitemap.xml', 'deployed sitemap does not match the generated public sitemap');
+  }
   const robotsPath = resolve('public/robots.txt');
   const robots = existsSync(robotsPath) ? readFileSync(robotsPath, 'utf8') : '';
   if (!robots.split(/\r?\n/).some((line) => line.trim() === `Sitemap: ${origin}/sitemap.xml`)) {

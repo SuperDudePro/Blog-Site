@@ -36,7 +36,7 @@ function directHandoff(github, kind, slug, { headRepository } = {}) {
   const repository = manifest.repository;
   const branch = `publisher/${slug}`;
   const main = github.head(repository, 'main');
-  const files = directHandoffFiles(fixture, github.files(repository, main)['public/sitemap.xml']);
+  const files = directHandoffFiles(fixture);
   const commit = headRepository === undefined
     ? github.push(repository, branch, { files })
     : github.writeCommit(repository, { files, parents: [main] });

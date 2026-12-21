@@ -155,6 +155,23 @@ test('the gate script, run the way CI runs it, passes the draft and fails altere
   assert.match(failed.stderr, /hero-image\.webp: SHA-256/);
 });
 
+// Discovery belongs to the canonical site build, not to draft authoring.
+// The Publisher must neither edit the tracked snapshot nor depend on it.
+test('package draft preserves a stale sitemap snapshot and the PR gate accepts its absence', async (t) => {
+  for (const kind of ['ood', 'life']) {
+    const snapshot = '<urlset><url><loc>https://example.invalid/old</loc></url></urlset>';
+    const github = world({ 'public/sitemap.xml': snapshot });
+    const fixture = publishingFixture(kind, 'derived-sitemap-draft');
+    const draft = await run(github, () => publish(fixture));
+    const { event, root } = ciView(t, github, draft);
+    const sitemap = path.join(root, 'public', 'sitemap.xml');
+    assert.equal(fs.readFileSync(sitemap, 'utf8'), snapshot);
+    assert.deepEqual(checkPublishingPullRequest(event, { root }).errors, []);
+    fs.rmSync(sitemap);
+    assert.deepEqual(checkPublishingPullRequest(event, { root }).errors, []);
+  }
+});
+
 // ---- and nothing about the gate got easier ---------------------------------
 
 test('a generated draft still fails the contract when its bytes, manifest, or identity do not hold', async (t) => {
@@ -195,9 +212,6 @@ test('a generated draft still fails the contract when its bytes, manifest, or id
       }],
       'unexpected file in the post folder': [/Unexpected production file/, ({ root }) => fs.writeFileSync(path.join(postFolder(root, manifest), 'notes.md'), 'x')],
       'image missing from the post folder': [/Missing production file/, ({ root }) => fs.rmSync(path.join(postFolder(root, manifest), hero))],
-      ...(kind === 'ood' ? {
-        'route missing from the checked-in sitemap': [/sitemap\.xml/, ({ root }) => fs.writeFileSync(path.join(root, 'public', 'sitemap.xml'), '<urlset></urlset>')],
-      } : {}),
     };
 
     // The untouched draft passes; each violation alone makes it fail.

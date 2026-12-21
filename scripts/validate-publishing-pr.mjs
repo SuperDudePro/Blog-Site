@@ -93,20 +93,7 @@ export function checkPublishingPullRequest(event, { root = process.cwd() } = {})
   if (errors.length) return { skipped: false, mode, errors: unique(errors) };
 
   const profile = getSiteProfile(manifest);
-  // The Publisher stages the sitemap route for a package; a direct handoff must
-  // stage it by hand. Either way it has to be in this pull request: fail with an
-  // actionable error before the site's early validate:sitemap build step.
-  if (profile.id === 'our-old-dad') {
-    const sitemapPath = path.join(root, 'public', 'sitemap.xml');
-    if (!fs.existsSync(sitemapPath)) {
-      errors.push('OOD publishing PR is missing checked-in public/sitemap.xml.');
-    } else {
-      const sitemap = fs.readFileSync(sitemapPath, 'utf8');
-      if (!sitemap.includes(`<loc>${manifest.canonicalUrl}</loc>`)) {
-        errors.push(`OOD publishing PR must include ${manifest.canonicalUrl} in checked-in public/sitemap.xml before validation.`);
-      }
-    }
-  }
+  // Sitemap coverage is derived and validated by the site build from canonical source.
   const destination = path.join(root, 'src', 'content', 'posts', manifest.slug);
   if (!fs.existsSync(destination) || !fs.statSync(destination).isDirectory()) {
     return { skipped: false, mode, errors: ['Missing production post directory: ' + manifest.destinationPath] };
