@@ -4,7 +4,6 @@ import { inspectProductionBlobs } from '../../lib/directHandoff.mjs';
 import { repoRequest } from '../../lib/github.mjs';
 import { json, method, readJson } from '../../lib/http.mjs';
 import { buildTreeEntries, compareDestination, listDestinationFiles, publishingBranchHead } from '../../lib/repository.mjs';
-import { includeOurOldDadPostInSitemap } from '../../lib/sitemap.mjs';
 import { branchFor, preflightFailure, safeRelative, validateManifest, validateProductionPaths } from '../../lib/validation.mjs';
 import { getSiteProfile } from '../../siteProfiles.mjs';
 
@@ -231,29 +230,7 @@ export default async function handler(request, response) {
       }
     }
 
-    // The site build compares its committed sitemap with regenerated routes. Stage
-    // the new post route atomically with its source and image files.
-    if (manifest.repository === 'SuperDudePro/Blog-Site') {
-      const sitemapFile = await atStage('load-committed-sitemap', () => repoRequest(
-        manifest.repository,
-        `/contents/public/sitemap.xml?ref=${encodeURIComponent(baseCommitSha)}`,
-      ));
-      const currentSitemap = decodeGithubBlob(sitemapFile);
-      const nextSitemap = includeOurOldDadPostInSitemap(currentSitemap, manifest);
-      if (nextSitemap.changed) {
-        const sitemapBlob = await atStage('create-updated-sitemap', () => repoRequest(manifest.repository, '/git/blobs', {
-          method: 'POST',
-          body: { content: nextSitemap.content, encoding: 'utf-8' },
-        }));
-        tree.push({
-          path: 'public/sitemap.xml',
-          mode: '100644',
-          type: 'blob',
-          sha: sitemapBlob.sha,
-        });
-      }
-    }
-
+    // The site build now generates discovery from the approved source; no sitemap write.
     const createdTree = await atStage('create-tree', () => repoRequest(manifest.repository, '/git/trees', {
       method: 'POST',
       body: { base_tree: commit.tree.sha, tree },

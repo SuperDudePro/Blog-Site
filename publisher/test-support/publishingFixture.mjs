@@ -171,12 +171,7 @@ export function directHandoffBody(fixture) {
   ].join('\n');
 }
 
-// What a direct handoff stages on its branch: the post folder and, for Our
-// Old Dad, the new route in the checked-in sitemap.
-export function directHandoffFiles({ manifest, production }, currentSitemap) {
-  const files = Object.fromEntries(Object.entries(production).map(([file, bytes]) => [`${manifest.destinationPath}${file}`, bytes]));
-  if (manifest.repository === OOD) {
-    files['public/sitemap.xml'] = String(currentSitemap).replace('</urlset>', `  <url>\n    <loc>${manifest.canonicalUrl}</loc>\n  </url>\n</urlset>`);
-  }
-  return files;
+// A direct handoff stages approved canonical content; discovery is build-derived.
+export function directHandoffFiles({ manifest, production }) {
+  return Object.fromEntries(Object.entries(production).map(([file, bytes]) => [`${manifest.destinationPath}${file}`, bytes]));
 }

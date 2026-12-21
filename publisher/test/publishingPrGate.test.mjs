@@ -13,10 +13,10 @@ function scenario(t) {
  const slug='contract-check', title='Contract Check';
  const folder=path.join(root,'src','content','posts',slug);
  fs.mkdirSync(folder,{recursive:true});
- // A direct GitHub publishing PR must stage the new canonical URL in the checked-in sitemap.
+ // A deliberately stale snapshot must not block the canonical source handoff.
  fs.mkdirSync(path.join(root,'public'),{recursive:true});
  fs.writeFileSync(path.join(root,'public','sitemap.xml'),
-   '<urlset><url><loc>https://ourolddad.com/post/'+slug+'</loc></url></urlset>');
+   '<urlset><url><loc>https://ourolddad.com/post/old-route</loc></url></urlset>');
  const images=['card','hero'].map(role=>{
    const file=role+'-image.webp',bytes=imageFixture(role);
    fs.writeFileSync(path.join(folder,file),bytes);
@@ -51,13 +51,12 @@ test('valid zero-body draft and exact WebP digests pass',t=>{
  const f=scenario(t),r=checkPublishingPullRequest(f.event,{root:f.root});
  assert.deepEqual(r.errors,[]);assert.equal(r.imageCount,2);
 });
-test('missing or stale checked-in sitemap route fails before site build',t=>{
+test('stale or absent checked-in sitemap does not block approved canonical source',t=>{
  const f=scenario(t);
  const sitemap=path.join(f.root,'public','sitemap.xml');
- fs.writeFileSync(sitemap,'<urlset><url><loc>https://ourolddad.com/post/old-route</loc></url></urlset>');
- assert.match(checkPublishingPullRequest(f.event,{root:f.root}).errors.join('\n'),/checked-in public\/sitemap.xml/);
+ assert.deepEqual(checkPublishingPullRequest(f.event,{root:f.root}).errors,[]);
  fs.rmSync(sitemap);
- assert.match(checkPublishingPullRequest(f.event,{root:f.root}).errors.join('\n'),/missing checked-in public\/sitemap.xml/);
+ assert.deepEqual(checkPublishingPullRequest(f.event,{root:f.root}).errors,[]);
 });
 
 test('missing manifest fails',t=>{

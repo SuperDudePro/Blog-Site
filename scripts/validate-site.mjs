@@ -1,13 +1,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
+import { classifyPublicResource, verifyBuiltPublicResource } from './public-resource.mjs';
 
 const ORIGIN = 'https://ourolddad.com';
 const ROOT = process.cwd();
-const PUBLIC = resolve('public');
 const DIST = resolve('dist');
 const errors = [];
-const assetExts = new Set(['.avif', '.css', '.gif', '.html', '.ico', '.jpeg', '.jpg', '.json', '.pdf', '.png', '.svg', '.txt', '.webp', '.xml', '.zip']);
 const sourceExts = new Set(['.css', '.html', '.js', '.jsx', '.md', '.mjs', '.ts', '.tsx']);
 
 const rel = (path) => relative(ROOT, path).split(sep).join('/');
@@ -101,6 +100,7 @@ for (const route of routes) {
   }
 }
 
+const checkedPublicAssets = new Set();
 function validateTarget(source, raw) {
   const target = raw.trim();
   if (!target || target.startsWith('{') || target.includes('${') || target.startsWith('#') || /^(mailto|tel|data|blob):/i.test(target)) return;
@@ -120,10 +120,14 @@ function validateTarget(source, raw) {
   if (clean.startsWith('/src/')) return;
   let decoded;
   try { decoded = decodeURI(clean); } catch { return fail(source, target, 'malformed percent encoding'); }
-  const ext = extname(decoded).toLowerCase();
-  if (ext && assetExts.has(ext)) {
-    const asset = join(PUBLIC, ...normalizeRoute(decoded).slice(1).split('/'));
-    if (!existsSync(asset)) fail(source, target, `missing public asset (${rel(asset)})`);
+  const resource = classifyPublicResource(ROOT, clean);
+  if (resource.kind === 'invalid') return fail(source, target, 'malformed or unsafe public path');
+  if (resource.kind === 'asset') {
+    if (!resource.source) fail(source, target, 'missing public asset');
+    else if (!checkedPublicAssets.has(resource.decoded)) {
+      if (!verifyBuiltPublicResource(ROOT, resource)) fail(source, target, 'missing or different built public asset');
+      else checkedPublicAssets.add(resource.decoded);
+    }
     return;
   }
   const route = normalizeRoute(decoded);

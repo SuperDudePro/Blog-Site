@@ -1,3 +1,4 @@
+import { classifyPublicResource } from './public-resource.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { validateBodyHtml } from './html-validator.mjs';
@@ -294,8 +295,12 @@ export function scanOurOldDad(root = process.cwd()) {
         } catch {
           // The malformed case is handled above.
         }
-      } else if (local && routes.size && !routes.has(local)) {
-        add('link.internal.route', href, `Internal link is absent from the sitemap: ${href}.`);
+      } else if (local) {
+        const resource = classifyPublicResource(root, local);
+        if (resource.kind === 'invalid' || (resource.kind === 'asset' && !resource.source)
+            || (resource.kind === 'route' && routes.size && !routes.has(local))) {
+          add('link.internal.route', href, `Internal link is neither an existing public file nor a sitemap route: ${href}.`);
+        }
       }
     }
 

@@ -271,7 +271,6 @@ test('updating an open draft fast-forwards the branch instead of forcing it', as
     assert.deepEqual(fake.commit(OOD, head).parents, [main, draft.commit]);
     assert.match(fake.files(OOD, head)['src/content/posts/normal-update/index.ts'], /Second version\./);
     assert.deepEqual(changedPaths(fake, main, head), [
-      'public/sitemap.xml',
       'src/content/posts/normal-update/card-image.webp',
       'src/content/posts/normal-update/hero-image.webp',
       'src/content/posts/normal-update/index.ts',
