@@ -160,7 +160,7 @@ export async function closePostLedger({ repository, request, createLedgerRequest
       if (result.outcome === 'VERIFIED_ON_MAIN') {
         await status('success', 'Published-post ledger verified on Wilbert main; entry ' + id + '.');
       } else if (result.outcome === 'STAGED_AWAITING_PR_MERGE') {
-        await status('pending', 'Staged on Wilbert ' + result.branch + '; entry ' + id + '. Open/merge PR, then rerun.');
+        await status('pending', 'Staged on Wilbert ' + result.branch + '; entry ' + id + '.');
       } else throw new Error('Unexpected ledger outcome.');
       results.push({ pr: pull.number, ...result });
       log('PR #' + pull.number + ': ' + result.outcome + ' entry ' + id);
