@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { resolveMergedPublisherPulls, closePostLedger } from '../lib/postLedgerCloseout.mjs';
+import { authorizeLedgerComment, resolveMergedPublisherPulls, closePostLedger } from '../lib/postLedgerCloseout.mjs';
 import { getSiteProfile } from '../siteProfiles.mjs';
 import { upsertLedger, ledgerStatusFromStatuses, mergedManifest, reconcileLedger, verifyLivePost, LEDGER_PATH, ledgerBranchName } from '../lib/postLedger.mjs';
 const sha = 'a'.repeat(40), merge = 'b'.repeat(40), deployed = 'c'.repeat(40);
@@ -15,6 +15,32 @@ const make = (kind = 'ood', slug = 'new-post') => {
   const pull = { number: 12, title: 'Publish ' + manifest.title, body, merged: true, merged_at: mergedAt, merge_commit_sha: merge, base: { ref: 'main', repo: { full_name: profile.repository } }, head: { repo: { full_name: profile.repository }, ref: 'publisher/' + slug, sha }, html_url: 'https://github.com/' + profile.repository + '/pull/12' };
   return { profile, manifest, sourceText, mergeCommit: merge, prNumber: 12, mergedAt, date, pull };
 };
+test('owner-only exact ledger comment mode and target cannot be forged',()=>{
+  const owner={id:268275316,login:'SuperDudePro',type:'User'};
+  for(const repository of ['SuperDudePro/Blog-Site','SuperDudePro/LifeEducationOrg']){
+    for(const verifyOnly of [true,false]){
+      const event={action:'created',repository:{full_name:repository,owner},sender:owner,
+        comment:{body:verifyOnly?'/publisher-ledger verify':'/publisher-ledger recover',user:owner,author_association:'OWNER'},
+        issue:{number:12,state:'closed',pull_request:{url:'https://api.github.com/example'}}};
+      const opts={repository,event,actorId:'268275316',prNumber:'12',verifyOnly};
+      assert.deepEqual(authorizeLedgerComment(opts),{prNumber:'12',verifyOnly});
+      for(const patch of [
+        {sender:{...owner,id:123}},
+        {comment:{...event.comment,user:{...owner,id:123}}},
+        {comment:{...event.comment,author_association:'MEMBER'}},
+        {comment:{...event.comment,body:event.comment.body.toUpperCase()}},
+        {comment:{...event.comment,body:event.comment.body+'; arbitrary command'}},
+        {action:'edited'},
+        {issue:{...event.issue,pull_request:null}},
+        {issue:{...event.issue,state:'open'}},
+        {repository:{...event.repository,owner:{...owner,type:'Bot'}}},
+        {repository:{...event.repository,full_name:'unrelated/repo'}},
+      ])assert.throws(()=>authorizeLedgerComment({...opts,event:{...event,...patch}}),/Unauthorized/);
+      for(const patch of [{actorId:'123'},{prNumber:'13'},{verifyOnly:!verifyOnly}])
+        assert.throws(()=>authorizeLedgerComment({...opts,...patch}),/Unauthorized/);
+    }
+  }
+});
 test('appends after last number, preserves placeholders and is idempotent', () => {
   const record = make();
   const first = upsertLedger(tracker, record);
