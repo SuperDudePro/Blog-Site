@@ -37,11 +37,15 @@ const post: BlogPost = {
     <div class="ood-playlist-player">
       <iframe title="Whitesnake — Here I Go Again (official music video)" src="https://www.youtube-nocookie.com/embed/WyF8RHM1OCg" frameborder="0" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
-    <p>What songs have had that effect on you? <a href="/contact">Tell me about them.</a></p>
     <div class="post-links">
       <a class="button button--primary" href="https://www.youtube.com/playlist?list=PLKeCv4_3aEaE" target="_blank" rel="noreferrer">Over and Over — YouTube Playlist</a>
       <a class="button button--ghost" href="https://youtu.be/WyF8RHM1OCg" target="_blank" rel="noreferrer">Here I Go Again — YouTube</a>
       <a class="button button--ghost" href="/post/over-and-over">The original Over and Over post</a>
+    </div>
+    <div class="post-reader-cta">
+      <h2>What's your Judas song?</h2>
+      <p>The song you love but might be a little embarrassed to get caught singing.</p>
+      <a class="button post-reader-cta__button" href="/contact">Tell me yours</a>
     </div>
   `,
 };
