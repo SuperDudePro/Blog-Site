@@ -334,7 +334,7 @@ function stableRecord(record, mainText) {
 }
 
 export async function reconcileLedger(record, request, { attempts = 3, verifyOnly = false } = {}) {
-  const branch = ledgerBranchName(record);
+  const originalBranch = ledgerBranchName(record);
   if (!Number.isSafeInteger(attempts) || attempts < 1 || attempts > 10) throw new Error('Invalid bounded ledger retry count.');
   for (let attempt = 0; attempt < attempts; attempt++) {
     const mainCommit = await readHead(request, 'main');
@@ -361,7 +361,42 @@ export async function reconcileLedger(record, request, { attempts = 3, verifyOnl
     }
     const desired = upsertLedger(mainText, stableRecord(record, mainText));
     if (!desired.changed) throw stageError('LEDGER_MAIN_VERIFY_FAILED', 'Main entry unchanged without a verified receipt.');
-    const existing = await readHead(request, branch, true);
+    // A stale original ref is immutable. Prove that it was a genuine
+    // deterministic stage on an ancestor, and that no one changed this
+    // publication's canonical entry in the meantime. Then use an exact-base
+    // ref for recovery; the document guard independently binds it to main.
+    let branch = originalBranch;
+    let existing = await readHead(request, branch, true);
+    if (existing && existing !== mainCommit) {
+      const original = await readCommit(request, existing);
+      if (original.parents.length !== 1) {
+        throw stageError('LEDGER_BRANCH_CONFLICT', 'Original staging commit is not a single-parent commit.');
+      }
+      const parent = original.parents[0].sha;
+      if (parent !== mainCommit) {
+        const ancestry = await request('/compare/' + parent + '...' + mainCommit);
+        if (ancestry?.status !== 'ahead' || ancestry.behind_by !== 0 || !Number.isSafeInteger(ancestry.ahead_by) || ancestry.ahead_by < 1) {
+          throw stageError('LEDGER_BRANCH_CONFLICT', 'Original staging base is not an ancestor of current main.');
+        }
+        const priorFile = await pinnedFile(request, parent);
+        const priorText = decodeFile(priorFile);
+        const priorCommit = await readCommit(request, parent);
+        await assertLedgerBlob(request, priorCommit.tree.sha, priorFile.sha);
+        const priorDesired = upsertLedger(priorText, stableRecord(record, priorText));
+        if (!priorDesired.changed) throw stageError('LEDGER_BRANCH_CONFLICT', 'Original stage has no deterministic change.');
+        await verifyStagedCommit(request, parent, existing, priorDesired, record);
+        if (await readHead(request, originalBranch) !== existing) {
+          throw stageError('LEDGER_BRANCH_TIP_MISMATCH', 'Original stage changed during recovery verification.');
+        }
+        const priorEntry = blockEntries(priorText).entries.find(e => e.site === exactSite(siteName(record.profile)) && e.slug === record.manifest.slug);
+        if (priorEntry?.block !== current?.block) {
+          throw stageError('LEDGER_BRANCH_CONFLICT', 'Canonical publication entry changed since original stage; inspect before recovery.');
+        }
+        if (await readHead(request, 'main') !== mainCommit) continue;
+        branch = originalBranch + '-base-' + mainCommit;
+        existing = await readHead(request, branch, true);
+      }
+    }
     if (existing) {
       if (existing === mainCommit) throw stageError('LEDGER_BRANCH_CONFLICT', 'Existing empty staging branch requires authorized inspection; no ref will be updated.');
       const blob = await verifyStagedCommit(request, mainCommit, existing, desired, record);
@@ -399,7 +434,7 @@ export async function reconcileLedger(record, request, { attempts = 3, verifyOnl
       throw stageError('LEDGER_WRITE_NO_RECEIPT', 'Missing exact stage ref receipt.');
     }
     if (await readHead(request, branch) !== created.sha) throw stageError('LEDGER_BRANCH_TIP_MISMATCH', 'Staging branch tip failed readback.');
-    if (await readHead(request, 'main') !== mainCommit) throw stageError('LEDGER_BRANCH_DIVERGED', 'Wilbert main advanced while staging; inspect before promotion.');
+    if (await readHead(request, 'main') !== mainCommit) continue; // preserve the stale ref; retry within the fixed budget
     return { outcome: 'STAGED_AWAITING_PR_MERGE', changed: true, staged: true, id: desired.id, branch, baseCommit: mainCommit, commit: created.sha, blob };
   }
   throw stageError('LEDGER_CONCURRENT_RETRY_EXHAUSTED', 'Ledger changed during bounded staging retries; inspect and rerun.');
