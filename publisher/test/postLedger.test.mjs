@@ -140,7 +140,12 @@ function fakeLedger(initial = tracker) {
           const files=[];
           if(a.content!==b.content||a.mode!==b.mode)files.push({filename:LEDGER_PATH,status:'modified'});
           for(const k of new Set([...Object.keys(a.extra),...Object.keys(b.extra)]))if(a.extra[k]!==b.extra[k])files.push({filename:k,status:'modified'});
-          return {status:'ahead',ahead_by:1,behind_by:0,total_commits:1,files};
+          let cursor=b, distance=0;
+          while(cursor && cursor.sha!==base && cursor.parents.length===1){
+            cursor=commits.get(cursor.parents[0].sha);distance++;
+          }
+          if(cursor?.sha!==base)return {status:'diverged',ahead_by:1,behind_by:1,files};
+          return {status:distance?'ahead':'identical',ahead_by:distance,behind_by:0,total_commits:distance,files};
         }
         throw new Error('unexpected read '+path);
       }
@@ -161,7 +166,7 @@ function fakeLedger(initial = tracker) {
         return {sha:commit({tree:root.sha,blob,content,extra:base.extra,mode:child.tree[0].mode},[parent])};
       }
       if(path==='/git/refs'){
-        assert.match(opts.body.ref,/^refs\/heads\/publisher-ledger\/reconcile-(?:ourolddad|lifeeducation)-pr-[1-9]\d*$/);
+        assert.match(opts.body.ref,/^refs\/heads\/publisher-ledger\/reconcile-(?:ourolddad|lifeeducation)-pr-[1-9]\d*(?:-base-[0-9a-f]{40})?$/);
         const branch=opts.body.ref.slice('refs/heads/'.length);
         if(refs.has(branch))throw Object.assign(new Error('exists'),{status:422});
         assert.ok(commits.has(opts.body.sha));
@@ -207,13 +212,20 @@ test('newer verified canonical receipt is not rolled back; same-date conflicting
   await assert.rejects(reconcileLedger(r,conflict.request),{code:'LEDGER_MAIN_VERIFY_FAILED'});
   assert.equal(conflict.writes.length,0);
 });
-test('stale and foreign stage branches are preserved; never overwritten',async()=>{
+test('genuine stale stage is safely restaged; foreign stages remain fail closed',async()=>{
   const r=make(),branch=ledgerBranchName(r),git=fakeLedger();
   await reconcileLedger(r,git.request);
   const staged=git.refs.get(branch);
   git.advance(git.content,{other:'human edit'});
-  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_DIVERGED'});
-  assert.equal(git.refs.get(branch),staged);assert.equal(git.writes.length,3);
+  const result=await reconcileLedger(r,git.request);
+  assert.equal(result.branch,branch+'-base-'+git.main);
+  assert.equal(result.id,85); assert.equal(git.refs.get(branch),staged);
+  assert.equal(git.writes.length,6);
+  assert.deepEqual(git.commits.get(result.commit).extra,{other:'human edit'});
+  const retry=await reconcileLedger(r,git.request);
+  assert.equal(retry.commit,result.commit);assert.equal(git.writes.length,6);
+  git.promote(result.branch);
+  assert.equal((await reconcileLedger(r,git.request,{verifyOnly:true})).id,85);
   const foreign=fakeLedger();
   foreign.makeBranch(branch,upsertLedger(tracker,r).content,{other:'foreign change'});
   const foreignTip=foreign.refs.get(branch);
@@ -240,12 +252,41 @@ test('ref race with foreign stage never updates or deletes it',async()=>{
   assert.match(git.commits.get(git.refs.get(branch)).content,/foreign/);
   assert.equal(git.writes.every(w=>w.method==='POST'),true);
 });
-test('main advances after stage creation holds without claiming completion',async()=>{
+test('main advances after stage creation recovers within retry budget',async()=>{
   const r=make(),git=fakeLedger();
   let advanced=false;
   git.hook=(path,opts)=>{if(!advanced&&path==='/git/ref/heads/'+ledgerBranchName(r)&&git.refs.has(ledgerBranchName(r))){advanced=true;git.advance(git.content+'\nowner\n');}};
-  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_DIVERGED'});
-  assert.equal(git.writes.filter(w=>w.path==='/git/refs').length,1);
+  const result=await reconcileLedger(r,git.request);
+  assert.equal(result.branch,ledgerBranchName(r)+'-base-'+git.main);
+  assert.equal(result.id,85);
+  assert.equal(git.writes.filter(w=>w.path==='/git/refs').length,2);
+});
+test('two simultaneous sites retain winner and allocate one unique canonical ID to loser',async()=>{
+  const a=make('ood'),b=make('life'),git=fakeLedger();
+  const first=await reconcileLedger(a,git.request),second=await reconcileLedger(b,git.request);
+  assert.equal(first.id,second.id);
+  git.promote(first.branch);
+  const result=await reconcileLedger(b,git.request);
+  assert.equal(result.id,86); assert.equal(result.branch,second.branch+'-base-'+git.main);
+  assert.equal(git.refs.get(second.branch),second.commit);
+  git.promote(result.branch);
+  assert.equal((await reconcileLedger(a,git.request,{verifyOnly:true})).id,85);
+  assert.equal((await reconcileLedger(b,git.request,{verifyOnly:true})).id,86);
+});
+test('stale stage cannot override a changed publication identity or foreign recovery ref',async()=>{
+  const r=make('ood','existing'),git=fakeLedger();
+  const initial=await reconcileLedger(r,git.request);
+  git.advance(git.content.replace('hand-authored synopsis','new owner edit'));
+  await assert.rejects(reconcileLedger(r,git.request),{code:'LEDGER_BRANCH_CONFLICT'});
+  assert.equal(git.writes.length,3);
+  assert.equal(git.refs.get(initial.branch),initial.commit);
+  const fresh=fakeLedger();
+  const original=await reconcileLedger(make(),fresh.request);
+  fresh.advance(fresh.content,{other:'new'});
+  const branch=original.branch+'-base-'+fresh.main;
+  fresh.makeBranch(branch,fresh.content+'\nforeign\n',{other:'new'});
+  await assert.rejects(reconcileLedger(make(),fresh.request),{code:'LEDGER_BRANCH_CONFLICT'});
+  assert.equal(fresh.writes.length,3);
 });
 test('non-regular canonical ledger file fails closed before Git object writes',async()=>{
   const r=make(),git=fakeLedger();
@@ -356,13 +397,20 @@ test('status errors isolated at pending, final and failure stages; exact emitted
   }
   assert.ok(site.statuses.every(s=>s.description.length<=140));
   git.advance(git.content+'\nowner\n');
+  const recovered=await closePostLedger(opts);
+  assert.equal(recovered.ok,true);
+  assert.ok(recovered.results.every(r=>r.branch.endsWith('-base-'+git.main)));
+  assert.ok(site.statuses.every(s=>s.description.length<=140));
+  // A genuinely foreign ref still fails closed; status reporting failure
+  // must not prevent processing the other publication.
+  for(const r of recovered.results)git.makeBranch(r.branch,git.content+'\nforeign\n');
   let failed=false;
   const diverged=await closePostLedger({...opts,request:async(p,o)=>{
     if(p==='/statuses/'+merge&&o.body?.state==='failure'){failed=true;throw Error('sensitive upstream body');}return site.request(p,o);
   }});
   assert.equal(failed,true);assert.equal(diverged.ok,false);assert.equal(diverged.results.length,2);
   assert.equal(diverged.results[0].statusRecorded,false);
-  assert.equal(ledgerStatusFromStatuses(bot(site.statuses.at(-1))).code,'LEDGER_BRANCH_DIVERGED');
+  assert.equal(ledgerStatusFromStatuses(bot(site.statuses.at(-1))).code,'LEDGER_BRANCH_CONFLICT');
   const pendingFailed=await closePostLedger({...opts,request:async(p,o)=>{
     if(p==='/statuses/'+merge&&o.body?.state==='pending')throw Error('pending fault');return site.request(p,o);
   }});
