@@ -18,7 +18,17 @@ test('listing data comes from the lightweight metadata index', () => {
 test('Junk Drawer is a format-based category without changing original post sections', async () => {
   const { readPosts } = await import('../scripts/read-posts.mjs');
   const tagged = readPosts().filter((post) => post.format === 'junk-drawer');
-  assert.equal(tagged.length, 4, 'expected all four currently published Junk Drawer pieces');
+  // Preserve the established tagged posts without limiting future additions.
+  const expectedExisting = [
+    'grandpa-bought-the-beer',
+    'the-cloud-is-just-another-box',
+    'the-teacher-who-thought-nobody-was-listening',
+    'two-chimps-and-a-time-machine',
+  ];
+  const taggedSlugs = new Set(tagged.map((post) => post.slug));
+  for (const slug of expectedExisting) {
+    assert.ok(taggedSlugs.has(slug), slug + ' lost its Junk Drawer format');
+  }
   assert.ok(tagged.every((post) => post.section === 'diary'), 'Junk Drawer must not reclassify existing posts');
 
   const sections = fs.readFileSync(new URL('../src/data/siteContent.ts', import.meta.url), 'utf8');
