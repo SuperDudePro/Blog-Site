@@ -6,7 +6,7 @@ const post: BlogPost = {
   slug: 'over-and-over',
   title: 'Over and Over',
   excerpt: 'Not necessarily my favorite songs, but the ones I couldn\'t stop playing. A growing collection of temporary musical obsessions.',
-  seoTitle: 'Over and Over: Songs I Cannot Stop Playing | Our Old Dad',
+  seoTitle: 'Over and Over: Songs I Cannot Stop Playing',
   seoDescription: 'Not necessarily my favorite songs, but the ones I couldn\'t stop playing. A growing collection of temporary musical obsessions.',
   section: 'music-playlists',
   publishedAt: '2026-12-22',
