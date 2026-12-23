@@ -723,6 +723,48 @@ p {
   margin-top: 2rem;
 }
 
+/* Opt-in reader CTA: separated from media and ordinary resource links. */
+.post-reader-cta {
+  margin-top: 2.75rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 2px solid var(--accent);
+  border-radius: 18px;
+  background: var(--accent-soft);
+  text-align: center;
+}
+
+.post-reader-cta h2 {
+  margin: 0 0 0.55rem;
+  font-size: clamp(1.5rem, 3.5vw, 2.15rem);
+  line-height: 1.15;
+  font-weight: 800;
+  color: var(--accent-ink);
+}
+
+.post-article .post-reader-cta p {
+  margin: 0 0 1.25rem;
+  color: var(--text);
+  font-size: 1.1rem;
+}
+
+.post-article .post-reader-cta__button {
+  display: inline-flex;
+  min-height: 48px;
+  max-width: 100%;
+  padding: 0.7rem 1.4rem;
+  border: 2px solid var(--accent-ink);
+  background: var(--accent-ink);
+  color: white;
+  font-size: 1.08rem;
+  font-weight: 800;
+  white-space: normal;
+  justify-content: center;
+}
+
+.post-article .post-reader-cta__button:hover {
+  background: var(--black);
+  border-color: var(--black);
+}
 
 .about-page {
   padding-bottom: 2rem;
