@@ -8,6 +8,31 @@ const isCandidate = (repository, pr) => pr?.merged === true && pr.base?.ref === 
   && typeof pr.head.ref === 'string' && pr.head.ref.startsWith('publisher/');
 const fail = () => { throw new Error('Unproven Publisher push/PR identity; recover using explicit workflow dispatch.'); };
 
+// Only the repository owner may request recovery/verification through a
+// newly created comment on the exact publication PR. The webhook and
+// authenticated actor, not the comment text, establish authority. All other
+// publication, ancestry, live-source and ledger checks remain downstream.
+const OWNER_ID = 268275316;
+const owner = user => user?.id === OWNER_ID && user?.login === 'SuperDudePro' && user?.type === 'User';
+export function authorizeLedgerComment({ repository, event, actorId, prNumber, verifyOnly }) {
+  const profile = getSiteProfile({ repository });
+  const command = event?.comment?.body;
+  const mode = command === '/publisher-ledger verify' ? true : command === '/publisher-ledger recover' ? false : null;
+  const number = event?.issue?.number;
+  if (profile.repository !== repository || event?.repository?.full_name !== repository
+      || !owner(event.repository.owner) || event.action !== 'created'
+      || !owner(event.sender) || !owner(event.comment?.user)
+      || String(actorId) !== String(OWNER_ID) || event.comment?.author_association !== 'OWNER'
+      || !event.issue?.pull_request || event.issue.state !== 'closed'
+      || !validNumber(number) || String(prNumber) !== String(number)
+      || mode === null || verifyOnly !== mode) {
+    throw new Error('Unauthorized Publisher ledger comment; no closeout executed.');
+  }
+  return {prNumber: String(number), verifyOnly: mode};
+}
+
+
+
 async function assertAncestor(request, from, main) {
   if (!validSha(from) || !validSha(main)) fail();
   if (from === main) return;
@@ -160,10 +185,14 @@ export async function closePostLedger({ repository, request, createLedgerRequest
       if (result.outcome === 'VERIFIED_ON_MAIN') {
         await status('success', 'Published-post ledger verified on Wilbert main; entry ' + id + '.');
       } else if (result.outcome === 'STAGED_AWAITING_PR_MERGE') {
-        await status('pending', 'Staged on Wilbert ' + result.branch + '; entry ' + id + '. Open/merge PR, then rerun.');
+        await status('pending', 'Staged on Wilbert ' + result.branch + '; entry ' + id + '.');
       } else throw new Error('Unexpected ledger outcome.');
       results.push({ pr: pull.number, ...result });
       log('PR #' + pull.number + ': ' + result.outcome + ' entry ' + id);
+      if (result.staged) log('LEDGER_STAGE_RECEIPT ' + JSON.stringify({
+        pr: pull.number, id: result.id, branch: result.branch, base: result.baseCommit,
+        commit: result.commit, blob: result.blob,
+      }));
     } catch (error) {
       const code = error instanceof LedgerStageError ? error.code : 'LEDGER_RECONCILE_FAILED';
       const description = code === 'LEDGER_BRANCH_DIVERGED' ? 'Ledger staging branch diverged; inspect before retrying.'

@@ -33,6 +33,12 @@ permissions:
 
 jobs:
   reconcile:
+    # Job-level queue prevents ignored comments from consuming the main
+    # closeout queue, while preserving one serialized reconciler per site.
+    concurrency:
+      group: post-ledger-main
+      cancel-in-progress: false
+      queue: max
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

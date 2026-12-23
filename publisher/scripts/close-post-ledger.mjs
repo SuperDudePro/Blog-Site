@@ -1,13 +1,23 @@
 import { setTimeout as wait } from 'node:timers/promises';
+import { readFileSync } from 'node:fs';
 import { getSiteProfile } from '../siteProfiles.mjs';
 import { LEDGER_REPO } from '../lib/postLedger.mjs';
-import { closePostLedger } from '../lib/postLedgerCloseout.mjs';
+import { authorizeLedgerComment, closePostLedger } from '../lib/postLedgerCloseout.mjs';
 
 const repository = process.env.SITE_REPOSITORY;
 const token = process.env.GITHUB_TOKEN;
 const verifyFlag = process.env.LEDGER_VERIFY_ONLY ?? 'true';
 getSiteProfile({ repository });
 if (!token || !['true','false'].includes(verifyFlag)) throw new Error('Missing trusted site token or invalid verification-only flag.');
+if (process.env.GITHUB_EVENT_NAME === 'issue_comment') {
+  // Verify the original GitHub event before even constructing an API
+  // requester. Never evaluate or interpolate the comment as executable code.
+  authorizeLedgerComment({
+    repository, event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
+    actorId: process.env.GITHUB_ACTOR_ID, prNumber: process.env.PUBLISHING_PR_NUMBER,
+    verifyOnly: verifyFlag === 'true',
+  });
+}
 function requester(repo, credential) {
   if (!credential) throw new Error('Missing trusted repository token.');
   return async (path, options = {}) => {
