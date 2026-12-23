@@ -37,6 +37,7 @@ const post: BlogPost = {
     <div class="ood-playlist-player">
       <iframe title="Whitesnake — Here I Go Again (official music video)" src="https://www.youtube-nocookie.com/embed/WyF8RHM1OCg" frameborder="0" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
     </div>
+    <p>What songs have had that effect on you? <a href="/contact">Tell me about them.</a></p>
     <div class="post-links">
       <a class="button button--primary" href="https://www.youtube.com/playlist?list=PLKeCv4_3aEaE" target="_blank" rel="noreferrer">Over and Over — YouTube Playlist</a>
       <a class="button button--ghost" href="https://youtu.be/WyF8RHM1OCg" target="_blank" rel="noreferrer">Here I Go Again — YouTube</a>
