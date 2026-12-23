@@ -42,11 +42,11 @@ const post: BlogPost = {
       <a class="button button--ghost" href="https://youtu.be/WyF8RHM1OCg" target="_blank" rel="noreferrer">Here I Go Again — YouTube</a>
       <a class="button button--ghost" href="/post/over-and-over">The original Over and Over post</a>
     </div>
-    <section class="post-reader-cta" aria-labelledby="judas-song-cta">
-      <h2 id="judas-song-cta">What's your Judas song?</h2>
+    <div class="post-reader-cta">
+      <h2>What's your Judas song?</h2>
       <p>The song you love but might be a little embarrassed to get caught singing.</p>
       <a class="button post-reader-cta__button" href="/contact">Tell me yours</a>
-    </section>
+    </div>
   `,
 };
 
