@@ -156,8 +156,15 @@ export default async function handler(request, response) {
     return json(response, 400, { ok: false, error: 'Invalid JSON.' });
   }
 
-  if (event.type !== 'email.received' || !event.data?.email_id) {
+  if (!event || typeof event !== 'object' || Array.isArray(event)) {
+    return json(response, 400, { ok: false, error: 'Invalid JSON.' });
+  }
+  if (event.type !== 'email.received') {
     return json(response, 200, { ok: true });
+  }
+
+  if (typeof event.data?.email_id !== 'string' || !event.data.email_id.trim() || event.data.email_id.length > 256) {
+    return json(response, 400, { ok: false, error: 'Invalid webhook event.' });
   }
 
   const recipients = [
@@ -196,12 +203,12 @@ export default async function handler(request, response) {
     });
 
     if (!forwardResponse.ok) {
-      throw new Error(`Could not forward inbound email (${forwardResponse.status}): ${await forwardResponse.text()}`);
+      throw new Error(`Could not forward inbound email (${forwardResponse.status})`);
     }
 
     return json(response, 200, { ok: true });
-  } catch (error) {
-    console.error('Inbound Our Old Dad email forwarding failed:', error);
+  } catch {
+    console.error('Inbound Our Old Dad email forwarding failed.');
     return json(response, 500, { ok: false, error: 'Inbound email could not be forwarded.' });
   }
 }
