@@ -93,21 +93,6 @@ export default async function handler(request, response) {
   const message = getString(body, 'message');
   const wantsSubscription = getString(body, 'subscribe') === 'yes';
 
-  const [ipRate, emailRate] = await Promise.all([
-    durableRateLimit(`ood:contact:ip:${clientIp(request)}`, { limit: 8, windowMs: 60 * 60 * 1000 }),
-    email
-      ? durableRateLimit(`ood:contact:email:${email}`, { limit: 4, windowMs: 24 * 60 * 60 * 1000 })
-      : Promise.resolve({ allowed: true }),
-  ]);
-  if (!ipRate.allowed || !emailRate.allowed) {
-    response.setHeader('Retry-After', '3600');
-    return json(response, ipRate.unavailable || emailRate.unavailable ? 503 : 429, {
-      ok: false,
-      error: ipRate.unavailable || emailRate.unavailable
-        ? 'The form is temporarily unavailable.'
-        : 'Please wait before sending another message.',
-    });
-  }
 
   if (!name || !email || !message) {
     return json(response, 400, { ok: false, error: 'Name, email, and message are required.' });
@@ -124,6 +109,21 @@ export default async function handler(request, response) {
   // Mirror the form's maxLength limits; the browser limits are not a server control.
   if (name.length > 120 || email.length > 180 || subject.length > 160) {
     return json(response, 400, { ok: false, error: 'One of the fields is too long.' });
+  }
+
+  // An exhausted/unavailable IP must not consume another address's quota.
+  const ipRate = await durableRateLimit(`ood:contact:ip:${clientIp(request)}`, { limit: 8, windowMs: 60 * 60 * 1000 });
+  const emailRate = ipRate.allowed
+    ? await durableRateLimit(`ood:contact:email:${email}`, { limit: 4, windowMs: 24 * 60 * 60 * 1000 })
+    : { allowed: true };
+  if (!ipRate.allowed || !emailRate.allowed) {
+    response.setHeader('Retry-After', '3600');
+    return json(response, ipRate.unavailable || emailRate.unavailable ? 503 : 429, {
+      ok: false,
+      error: ipRate.unavailable || emailRate.unavailable
+        ? 'The form is temporarily unavailable.'
+        : 'Please wait before sending another message.',
+    });
   }
 
   const {
@@ -149,7 +149,9 @@ export default async function handler(request, response) {
     message,
   ].join('\n');
 
-  const resendResponse = await resendRequest('/emails', RESEND_API_KEY, {
+  let resendResponse;
+  try {
+    resendResponse = await resendRequest('/emails', RESEND_API_KEY, {
     method: 'POST',
     body: JSON.stringify({
       from: CONTACT_FROM_EMAIL,
@@ -158,11 +160,14 @@ export default async function handler(request, response) {
       subject: safeSubject,
       text,
     }),
-  });
+    });
+  } catch {
+    console.error('Resend contact email acceptance could not be confirmed.');
+    return json(response, 502, { ok: false, error: 'Message acceptance could not be confirmed. Please avoid sending another copy unless intended.' });
+  }
 
   if (!resendResponse.ok) {
-    const errorText = await resendResponse.text();
-    console.error('Resend contact email failed:', errorText);
+    console.error('Resend contact email failed:', resendResponse.status);
     return json(response, 502, { ok: false, error: 'Message could not be sent.' });
   }
 
@@ -178,8 +183,8 @@ export default async function handler(request, response) {
 
     try {
       await subscribeContact(email, name, RESEND_API_KEY, RESEND_OOD_SEGMENT_ID);
-    } catch (error) {
-      console.error('Contact message sent, but subscription failed:', error);
+    } catch {
+      console.error('Contact message sent, but subscription failed.');
       return json(response, 200, {
         ok: true,
         subscribed: false,

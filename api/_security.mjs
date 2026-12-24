@@ -42,13 +42,10 @@ export function requestTooLarge(request, maxBytes) {
 }
 
 export async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    return await fetch(url, { ...options, signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
+  // Keep the deadline active through response-body consumption, not just headers.
+  const deadline = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
+  return fetch(url, { ...options, redirect: "error", signal });
 }
 
 const RATE_SCRIPT = `
@@ -85,13 +82,19 @@ export async function durableRateLimit(key, { limit, windowMs }) {
     if (!response.ok) throw new Error(`Redis returned ${response.status}.`);
     const payload = await response.json();
     const [count, ttl] = Array.isArray(payload.result) ? payload.result : [];
-    if (!Number.isFinite(Number(count))) throw new Error("Redis returned an invalid count.");
+    // Redis INCR and PTTL are integers. Missing, null, coerced, or contradictory
+    // responses are not evidence of an available rate-limit slot.
+    if (payload.error != null || payload.result?.length !== 2 ||
+        !Number.isSafeInteger(count) || count < 1 ||
+        !Number.isSafeInteger(ttl) || ttl < 0) {
+      throw new Error("Redis returned an invalid rate-limit result.");
+    }
     return {
-      allowed: Number(count) <= limit,
-      resetAt: Date.now() + Math.max(1_000, Number(ttl) || windowMs),
+      allowed: count <= limit,
+      resetAt: Date.now() + Math.max(1_000, ttl),
     };
-  } catch (error) {
-    console.error("Durable rate limit check failed:", error);
+  } catch {
+    console.error("Durable rate limit check failed.");
     return { allowed: false, resetAt: Date.now() + 60_000, unavailable: true };
   }
 }

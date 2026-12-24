@@ -74,12 +74,16 @@ export default async function handler(request, response) {
 
   const email = getString(body, 'email').toLowerCase();
 
-  const [ipRate, emailRate] = await Promise.all([
-    durableRateLimit(`ood:subscribe:ip:${clientIp(request)}`, { limit: 12, windowMs: 60 * 60 * 1000 }),
-    email
-      ? durableRateLimit(`ood:subscribe:email:${email}`, { limit: 3, windowMs: 24 * 60 * 60 * 1000 })
-      : Promise.resolve({ allowed: true }),
-  ]);
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) {
+    return json(response, 400, { ok: false, error: 'Use a valid email address.' });
+  }
+
+  // An exhausted/unavailable IP must not consume another address's quota.
+  const ipRate = await durableRateLimit(`ood:subscribe:ip:${clientIp(request)}`, { limit: 12, windowMs: 60 * 60 * 1000 });
+  const emailRate = ipRate.allowed
+    ? await durableRateLimit(`ood:subscribe:email:${email}`, { limit: 3, windowMs: 24 * 60 * 60 * 1000 })
+    : { allowed: true };
   if (!ipRate.allowed || !emailRate.allowed) {
     response.setHeader('Retry-After', '3600');
     return json(response, ipRate.unavailable || emailRate.unavailable ? 503 : 429, {
@@ -88,10 +92,6 @@ export default async function handler(request, response) {
         ? 'Subscriptions are temporarily unavailable.'
         : 'Please wait before trying again.',
     });
-  }
-
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 180) {
-    return json(response, 400, { ok: false, error: 'Use a valid email address.' });
   }
 
   const { RESEND_API_KEY, RESEND_OOD_SEGMENT_ID } = process.env;
@@ -115,14 +115,13 @@ export default async function handler(request, response) {
       if (createResponse.status === 409) {
         await ensureExistingContact(email, RESEND_API_KEY, RESEND_OOD_SEGMENT_ID);
       } else {
-        const errorText = await createResponse.text();
-        throw new Error(`Resend contact creation failed: ${createResponse.status} ${errorText}`);
+        throw new Error(`Resend contact creation failed: ${createResponse.status}`);
       }
     }
 
     return json(response, 200, { ok: true });
-  } catch (error) {
-    console.error('Our Old Dad subscription failed:', error);
+  } catch {
+    console.error('Our Old Dad subscription failed:');
     return json(response, 502, { ok: false, error: 'Subscription could not be completed.' });
   }
 }
