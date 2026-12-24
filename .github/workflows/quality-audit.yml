@@ -21,6 +21,8 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Guard approved write transport
+        run: python3 scripts/test_write_transport.py
       - run: npm ci
       - run: npm run build
       - run: npm run audit:quality
