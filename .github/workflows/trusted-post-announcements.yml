@@ -1,0 +1,52 @@
+name: Trusted post announcement engine
+on:
+  workflow_call:
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  announcement:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'push' &&
+      github.run_attempt == '1' &&
+      (github.repository == 'SuperDudePro/Blog-Site' || github.repository == 'SuperDudePro/LifeEducationOrg')
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    concurrency:
+      group: post-announcements-main
+      cancel-in-progress: false
+      queue: max
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Checkout immutable reviewed engine
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: SuperDudePro/Blog-Site
+          ref: 7e54d7abd39fd9a2e126ae76e0a37a1755abe653
+          path: engine
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Checkout site history as data only
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          path: history
+          persist-credentials: false
+          submodules: false
+          lfs: false
+      - name: Set up Node 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          check-latest: false
+      - name: Verify first public article and authenticate to site
+        run: node engine/publisher/announce/publish-main.mjs
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
