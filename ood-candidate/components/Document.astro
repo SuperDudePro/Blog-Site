@@ -1,0 +1,19 @@
+---
+import '../styles';
+const {rendered}=Astro.props;
+---
+<!doctype html>
+<html lang={rendered.language}>
+  <head>
+    <Fragment set:html={rendered.head} />
+    <script is:inline src="/ood-navigation.js"></script>
+  </head>
+  <body class={rendered.bodyClass||undefined}>
+    <div id="root" class={rendered.rootClass||undefined} set:html={rendered.html}></div>
+    <script is:inline id="ood-article" type="application/json" set:html={rendered.payload}></script>
+    <script is:inline id="ood-directory" type="application/json" set:html={rendered.directory}></script>
+    <script>
+      import '../client';
+    </script>
+  </body>
+</html>

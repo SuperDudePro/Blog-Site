@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "type": "module",
   "engines": {
-    "node": "^20.19.0 || ^22.12.0 || ^24.0.0"
+    "node": "^22.23.4 || ^24.15.0"
   },
   "scripts": {
     "dev": "npm run generate:post-metadata && vite",
@@ -43,7 +43,10 @@
     "generate:section-webps": "node scripts/generate-section-webps.mjs",
     "build:deploy": "npm run generate:sitemap && npm run generate:rss && npm run generate:llms && npm run generate:deployment && npm run generate:post-metadata && npm run generate:section-webps && vite build && npm run generate:routes && npm run validate:site && npm run validate:discovery && npm run validate:post-discovery",
     "check": "npm run build && npm run test:post-contract && npm run test:post-loading && npm run test:indexnow && npm run test:seo-fields && npm run test:seo-only && npm run test:inbound-webhook && npm run test:subscription-consent && tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json && npm run test:raster-art-transport && npm run test:playlist-directory && npm run test:publishing-resource && npm run test:post-discovery",
-    "test:publishing-resource": "node --test test/publishing-resource.test.mjs"
+    "test:publishing-resource": "node --test test/publishing-resource.test.mjs",
+    "build:astro:candidate": "node scripts/astro-candidate/build.mjs && node scripts/astro-candidate/test.mjs && node scripts/astro-candidate/discovery.mjs",
+    "preview:astro:candidate": "node scripts/astro-candidate/preview.mjs",
+    "build:astro:deploy": "npm run build:astro:candidate && node scripts/astro-candidate/stage-deploy.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -53,9 +56,21 @@
     "@types/react": "^18.3.29",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^6.0.2",
+    "astro": "7.5.3",
     "axe-core": "^4.13.0",
+    "jsdom": "31.3.0",
     "playwright-core": "^1.63.0",
     "typescript": "^5.9.3",
     "vite": "^8.4.4"
+  },
+  "overrides": {
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    },
+    "css-select": {
+      "css-what": "8.1.0",
+      "domutils": "4.1.2"
+    }
   }
 }

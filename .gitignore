@@ -10,3 +10,7 @@ quality-report.json
 public/rss.xml
 public/llms.txt
 public/deployment.json
+
+.ood-astro-output/
+.ood-astro-state/
+.astro/

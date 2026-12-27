@@ -1,3 +1,4 @@
+import {readDirectory} from '../../ood-candidate/directory';
 import { useEffect, useState } from 'react';
 import { getPostsForSection, loadPostBySlug } from '../content/loadPosts';
 import { SiteLink } from '../components/SiteLink';
@@ -32,11 +33,12 @@ function PlaylistCard({ entry }: { entry: Entry }) {
   </article>;
 }
 export function PlaylistDirectoryPage() {
-  const [entries, setEntries] = useState<Entry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [entries, setEntries] = useState<Entry[]>(() => readDirectory() ?? []);
+  const [loading, setLoading] = useState(() => readDirectory() === undefined);
   const [active, setActive] = useState<Category>('All');
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
+    if (readDirectory() !== undefined) return;
     let mounted = true;
     void loadDirectoryPosts(musicPosts.map(post => post.slug), loadPostBySlug).then(({ posts, incomplete }) => {
       if (!mounted) return;
