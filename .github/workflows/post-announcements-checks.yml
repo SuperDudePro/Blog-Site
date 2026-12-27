@@ -13,6 +13,7 @@ on:
       - wilbert/45-oidc-qualification
       - wilbert/45-token-url-compatibility
       - wilbert/45-runner-opaque-route
+      - wilbert/45-owner-production-qualification
     paths:
       - 'publisher/announce/**'
       - 'api/post-announcements.js'
