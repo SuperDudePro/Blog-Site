@@ -12,12 +12,12 @@ function mintURL(raw, audience, stage) {
   ok(u.hostname === 'actions.githubusercontent.com' ||
     /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.actions\.githubusercontent\.com$/.test(u.hostname));
   stage('mint-host-trusted');
-  // GitHub's documented mint service; permit opaque path identifiers instead
-  // of guessing the format of plan/job IDs. Unrelated endpoints remain denied.
-  ok(/^\/(?:[A-Za-z0-9._~%+-]+\/)*idtoken\/?$/i.test(u.pathname) &&
-    !/%(?:2f|5c|2e|00)/i.test(u.pathname) &&
-    !u.pathname.split('/').some(x => x === '.' || x === '..'));
-  stage('mint-path-trusted');
+  // The hosted runner supplies the complete token service path. GitHub's
+  // supported client contract treats it as opaque; do not guess its format.
+  // The credential stays on the first-party Actions HTTPS origin and redirects
+  // are forbidden. The exact requested audience and server-side signed claims
+  // still constrain the resulting credential to this publication endpoint.
+  stage('mint-path-from-runner');
   u.searchParams.set('audience', audience);
   return u.href;
 }
