@@ -31,7 +31,7 @@ async function main(){
     {encoding:'utf8',timeout:15000,stdio:['ignore','pipe','ignore'],env:{PATH:env.PATH,GIT_CONFIG_NOSYSTEM:'1',GIT_CONFIG_GLOBAL:'/dev/null',GIT_NO_REPLACE_OBJECTS:'1'}})
     .split('\0').filter(Boolean);
   if(names.includes('.github/workflows/post-announcements.yml')){
-    await qualifyProductionOIDC(p.site,{env,sleep});
+    await qualifyProductionOIDC(p.site,{env,sleep,stage:(phase,status)=>console.log(JSON.stringify({site:p.site,qualification:phase,...(Number.isInteger(status)?{status}:{})}))});
     console.log(JSON.stringify({site:p.site,local:'oidc-qualified',delivery:'not-attempted'}));
   }else console.log(JSON.stringify({site:p.site,local:'no-new-publication'}));
 }

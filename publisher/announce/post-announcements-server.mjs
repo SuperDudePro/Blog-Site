@@ -49,7 +49,7 @@ export function emptyResponse(status) {
 
 // live and binding are reviewed, server-only adapters to the existing deployments and 45A.
 // They are initialized by the site module, never chosen by the request.
-export function createProductionHandler({ site, policy, env = process.env, base, flow, ports, binding, live, fetcher = fetch, clock = nowSeconds }) {
+export function createProductionHandler({ site, policy, env = process.env, base, flow, ports, binding, live, fetcher = fetch, clock = nowSeconds, diagnostic = () => {} }) {
   let p, s, authenticate;
   try {
     p = getProfile(site);
@@ -83,9 +83,11 @@ export function createProductionHandler({ site, policy, env = process.env, base,
       ok(enc === null || enc === 'identity');
       ok(media(request.headers) === 'application/json');
     } catch { return emptyResponse(400); }
-    let j;
-    try { j = await authenticate(request.headers.get('authorization')); }
-    catch { return emptyResponse(401); }
+    let j, phase='token-header';
+    const auth = request.headers.get('authorization');
+    try { j = await authenticate(auth, value => { phase=value; }); }
+    catch { if (auth?.startsWith('Bearer ')) diagnostic('auth-rejected',phase); return emptyResponse(401); }
+    diagnostic('auth-accepted','authenticated');
     let e;
     try {
       e = validateVerifiedEnvelope(p, strictJSON(await readText(request, MAX_BODY, { exactLength: true })), j, s, clock());
