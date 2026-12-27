@@ -1,15 +1,23 @@
 import { getProfile, ok, runId, gitSha, envelopeShape, compact, record, strictJSON, fetchAt, MAX_BODY } from './post-announcements-wire.mjs';
 
-function mintURL(raw, audience) {
-  ok(typeof raw === 'string' && raw.length <= 4096);
+function mintURL(raw, audience, stage) {
+  ok(typeof raw === 'string' && raw.length > 0 && raw.length <= 4096);
+  stage('mint-url-present');
   const u = new URL(raw);
-  ok(u.protocol === 'https:' && !u.username && !u.password && !u.hash && raw.startsWith(u.origin + '/'));
-  // Hosted-runner token service, not the discovery/JWKS URL. Fail closed for a new host family.
-  ok(u.hostname === 'pipelines.actions.githubusercontent.com' || /^pipelinesghub[a-z0-9-]{1,40}\.actions\.githubusercontent\.com$/.test(u.hostname));
-  ok(!u.port);
-  const guid = '[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}';
-  ok(new RegExp('^/(?:[a-z0-9._~-]+/)*_apis/distributedtask/hubs/Actions/plans/' + guid + '/jobs/' + guid + '/idtoken$', 'i').test(u.pathname));
-  ok(!u.pathname.split('/').some(x => x === '.' || x === '..'));
+  ok(u.protocol === 'https:' && !u.username && !u.password && !u.hash && !u.port);
+  stage('mint-url-https');
+  // GitHub provisions this URL in the immutable hosted runner. Its service
+  // region and opaque routing identifiers are not a published API contract.
+  // Retain the first-party Actions service boundary, HTTPS and no redirects.
+  ok(u.hostname === 'actions.githubusercontent.com' ||
+    /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.actions\.githubusercontent\.com$/.test(u.hostname));
+  stage('mint-host-trusted');
+  // GitHub's documented mint service; permit opaque path identifiers instead
+  // of guessing the format of plan/job IDs. Unrelated endpoints remain denied.
+  ok(/^\/(?:[A-Za-z0-9._~%+-]+\/)*idtoken\/?$/i.test(u.pathname) &&
+    !/%(?:2f|5c|2e|00)/i.test(u.pathname) &&
+    !u.pathname.split('/').some(x => x === '.' || x === '..'));
+  stage('mint-path-trusted');
   u.searchParams.set('audience', audience);
   return u.href;
 }
@@ -18,7 +26,7 @@ export async function requestGitHubOIDCToken(site, { env = process.env, fetcher 
   try {
     const p = getProfile(site);
     stage('mint-url-check');
-    const url = mintURL(env.ACTIONS_ID_TOKEN_REQUEST_URL, p.endpoint);
+    const url = mintURL(env.ACTIONS_ID_TOKEN_REQUEST_URL, p.endpoint, stage);
     stage('mint-url-valid');
     const bearer = env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
     ok(typeof bearer === 'string' && bearer.length <= 8192 && /^[A-Za-z0-9._~+\/-]+={0,2}$/.test(bearer));
@@ -58,7 +66,11 @@ export async function qualifyProductionOIDC(site,{env=process.env,fetcher=fetch,
   let ready=false;
   for(const delay of [0,15000,30000,60000,90000,120000]){
     if(delay)await sleep(delay);
-    try{await fetchAt(fetcher,p.endpoint,init,401,null,0);ready=true;break;}catch{}
+    try{
+      const marker=await fetchAt(fetcher,p.origin+'/deployment.json',{method:'GET',headers:{'cache-control':'no-cache'}},200,['application/json'],8192);
+      ok(strictJSON(marker).commit===env.GITHUB_SHA);
+      await fetchAt(fetcher,p.endpoint,init,401,null,0);ready=true;break;
+    }catch{}
   }
   ok(ready);
   stage('unsigned-401');

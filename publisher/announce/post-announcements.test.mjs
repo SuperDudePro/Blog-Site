@@ -242,3 +242,20 @@ test('client never retries an ambiguous publication', async () => {
   } }), /publication_not_confirmed_do_not_retry/);
   assert.equal(posts, 1);
 });
+
+test('runner mint accepts opaque hosted service routing and keeps audience exact', async () => {
+  const p=getProfile('OOD'), t=jwt(claims(p));
+  for(const url of [
+    'https://pipelinesghub.actions.githubusercontent.com/tenant/opaque_route/_apis/distributedtask/hubs/Actions/plans/compact-plan/jobs/opaque_job/idtoken?api-version=2.0',
+    'https://pipelinesghubeus23.actions.githubusercontent.com/tenant/_apis/distributedtask/hubs/Actions/plans/12345/jobs/ABCDEF/idtoken?api-version=2.0',
+    'https://pipelines.actions.githubusercontent.com/opaque/idtoken?api-version=2.0'
+  ]){
+    const result=await requestGitHubOIDCToken('OOD',{env:{...actionEnv(p),ACTIONS_ID_TOKEN_REQUEST_URL:url},fetcher:async(u,i)=>{
+      assert.equal(new URL(u).origin,new URL(url).origin);
+      assert.deepEqual(new URL(u).searchParams.getAll('audience'),[p.endpoint]);
+      assert.equal(i.redirect,'error');
+      return response(u,JSON.stringify({value:t}),'application/json');
+    }});
+    assert.equal(result,t);
+  }
+});

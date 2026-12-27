@@ -88,16 +88,17 @@ test('main workflow qualification authenticates without creating a receipt or se
  const guid='01234567-89ab-cdef-0123-456789abcdef';
  const mint='https://pipelines.actions.githubusercontent.com/synthetic/_apis/distributedtask/hubs/Actions/plans/'+guid+'/jobs/'+guid+'/idtoken?api-version=2.0';
  const env={ACTIONS_ID_TOKEN_REQUEST_URL:mint,ACTIONS_ID_TOKEN_REQUEST_TOKEN:'synthetic-bearer',GITHUB_REPOSITORY:p.repository,GITHUB_REF:'refs/heads/main',GITHUB_EVENT_NAME:'push',GITHUB_RUN_ATTEMPT:'1',GITHUB_SHA:H,GITHUB_RUN_ID:'42'};
- const statuses=[];
+ const statuses=[];let markerReads=0,mintCalls=0;
  await qualifyProductionOIDC('OOD',{env,sleep:async()=>{},fetcher:async(url,init)=>{
-  if(url.startsWith(mint+'&'))return reply(url,{value:token(p)});
+  if(url.startsWith(mint+'&')){mintCalls++;assert.equal(markerReads,2);return reply(url,{value:token(p)});}
+  if(url===p.origin+'/deployment.json'){markerReads++;return reply(url,{commit:markerReads===1?'f'.repeat(40):H});}
   assert.equal(url,p.endpoint);
   const res=await f.handler(new Request(url,{method:init.method,headers:init.headers,body:init.body}));
   statuses.push(res.status);
   Object.defineProperty(res,'url',{value:url});
   return res;
  }});
- assert.deepEqual(statuses,[401,400]);assert.equal(f.events.length,0);assert.equal(f.ledger.size,0);
+ assert.deepEqual(statuses,[401,400]);assert.equal(mintCalls,1);assert.equal(f.events.length,0);assert.equal(f.ledger.size,0);
 });
 test('native Vercel stream adapter performs auth and rejects invalid body without provider work',async()=>{
  const p=getProfile('LE'),f=fixture('LE');

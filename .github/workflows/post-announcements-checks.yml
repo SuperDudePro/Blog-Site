@@ -11,6 +11,7 @@ on:
     branches:
       - wilbert/45-post-announcements
       - wilbert/45-oidc-qualification
+      - wilbert/45-token-url-compatibility
     paths:
       - 'publisher/announce/**'
       - 'api/post-announcements.js'
