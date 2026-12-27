@@ -23,9 +23,11 @@ function reply(url,body,status=200,type='application/json'){
  Object.defineProperty(r,'url',{value:url});
  return r;
 }
-function fixture(site,{failSend=false,stale=false}={}){
+function fixture(site,{failSend=false,stale=false,ownerCheck=false,wrongOwner=false,expiredOwner=false}={}){
  const p=getProfile(site),env={VERCEL:'1',VERCEL_ENV:'production',VERCEL_GIT_COMMIT_REF:'main',VERCEL_GIT_REPO_OWNER:OWNER,VERCEL_GIT_REPO_SLUG:p.repo,VERCEL_GIT_REPO_ID:p.repositoryId,CONTACT_FROM_EMAIL:'Test <test@'+p.senderDomain+'>',RESEND_API_KEY:'re_synthetic',KV_REST_API_URL:'https://synthetic.upstash.io',KV_REST_API_TOKEN:'synthetic-kv-token',[p.segmentEnv]:SEG};
  const policy=existingServerPolicy(site,PIN,B,utc(now-60),env);
+ const testSegment='08576c66-8eb6-4f79-9e41-18cee6668a37',syntheticOwner='owner@synthetic.invalid';
+ if(ownerCheck){env.VERCEL_GIT_COMMIT_SHA=H;policy.ownerQualificationUntil=utc(now+(expiredOwner?-1:120));}
  const e={v:1,repository:p.repository,runId:'42',head:H,before:B,mergeCommit:H,firstParent:B,prNumber:12,mergedAt:utc(now-30),slug:'new-post',sourceDigest:'c'.repeat(64),title:'Test & article',excerpt:'New article excerpt',image:null,canonicalUrl:p.origin+p.route+'new-post',deployedCommit:H};
  const doc='<!doctype html><html><head><link rel="canonical" href="'+e.canonicalUrl+'"/></head><body><main data-static-post-shell><article data-static-post><header><h1>Test &amp; article</h1><p>Excerpt</p><p><time>2026-12-27</time></p></header><p>Actual article text</p></article></main></body></html>';
  const ledger=new Map(),events=[];let draft,markers=0;
@@ -41,15 +43,16 @@ function fixture(site,{failSend=false,stale=false}={}){
     if(old===undefined?a[4]!=='':old!==a[4])return reply(url,{result:0});
     ledger.set(key,a[5]);events.push(JSON.parse(a[5]).stage);return reply(url,{result:1});
   }
-  if(url==='https://api.resend.com/segments/'+SEG)return reply(url,{id:SEG});
-  if(url==='https://api.resend.com/broadcasts'&&init.method==='POST'){draft=JSON.parse(init.body);assert.equal(draft.segment_id,SEG);assert.equal(draft.send,false);assert.ok(draft.html.includes(e.canonicalUrl));events.push('create');return reply(url,{id:ID});}
+  if(ownerCheck&&url==='https://api.resend.com/contacts?segment_id='+testSegment+'&limit=2')return reply(url,{has_more:false,data:wrongOwner?[{email:'other@synthetic.invalid',unsubscribed:false}]:[{email:syntheticOwner,unsubscribed:false}]});
+  if(url==='https://api.resend.com/segments/'+(ownerCheck?testSegment:SEG))return reply(url,{id:ownerCheck?testSegment:SEG});
+  if(url==='https://api.resend.com/broadcasts'&&init.method==='POST'){draft=JSON.parse(init.body);assert.equal(draft.segment_id,ownerCheck?testSegment:SEG);assert.equal(draft.send,false);assert.ok(draft.html.includes(ownerCheck?p.origin+'/':e.canonicalUrl));if(ownerCheck)assert.match(draft.subject,/^\[TEST\]/);events.push('create');return reply(url,{id:ID});}
   if(url==='https://api.resend.com/broadcasts/'+ID&&init.method==='GET')return reply(url,{id:ID,...draft,status:'draft',scheduled_at:null,sent_at:null});
   if(url==='https://api.resend.com/broadcasts/'+ID+'/send'&&init.method==='POST'){events.push('send');if(failSend)throw Error('ambiguous provider result');return reply(url,{id:ID});}
   throw Error('unexpected exact route');
  };
  // Only segment hashing is substituted, because the production segment ID is
  // private; the actual receipt, render and port logic is used unchanged.
- const handler=createProductionHandler({site,policy,env,base:{...base,sha:s=>s===SEG?p.segmentHash:base.sha(s),sleep:async()=>{}},flow,ports:{...ports,resendPort:(k,f)=>ports.resendPort(k,f,async()=>{})},binding,live,fetcher,clock:()=>now});
+ const handler=createProductionHandler({site,policy,env,base:{...base,sha:s=>s===SEG?p.segmentHash:s===syntheticOwner?'114f8dfa996b33c040d0919305a24b91d707baeb457c3a39a2fd9acd929a6747':base.sha(s),sleep:async()=>{}},flow,ports:{...ports,resendPort:(k,f)=>ports.resendPort(k,f,async()=>{})},binding,live,fetcher,clock:()=>now});
  const req=(body=e,auth='Bearer '+token(p))=>new Request(p.endpoint,{method:'POST',headers:{'content-type':'application/json',...(auth?{authorization:auth}:{})},body:JSON.stringify(body)});
  return {handler,req,ledger,events,e};
 }
@@ -108,4 +111,22 @@ test('native Vercel stream adapter performs auth and rejects invalid body withou
  const response={headers:{},setHeader(k,v){this.headers[k]=v},end(){this.ended=true}};
  await handler(req,response);
  assert.equal(response.statusCode,400);assert.equal(response.ended,true);assert.equal(f.events.length,0);
+});
+
+for(const site of ['OOD','LE'])test(site+' owner-only live qualification uses exact test segment and one permanent send fence',async()=>{
+ const f=fixture(site,{ownerCheck:true}),p=getProfile(site);
+ const body={mode:'owner-qualification-v1',repository:p.repository,head:H,runId:'42'};
+ assert.equal((await f.handler(f.req(body,''))).status,401);
+ assert.equal((await f.handler(f.req({...body,runId:'43'}))).status,503);
+ assert.equal((await f.handler(f.req({...body,segment:'arbitrary'}))).status,503);
+ assert.equal(f.events.length,0);
+ assert.equal((await f.handler(f.req(body))).status,204);
+ assert.equal((await f.handler(f.req(body))).status,409);
+ assert.equal(f.events.filter(x=>x==='send').length,1);
+ assert.ok([...f.ledger.keys()][0].includes(':test:'));
+ for(const opts of [{wrongOwner:true},{expiredOwner:true}]){
+   const rejected=fixture(site,{ownerCheck:true,...opts});
+   assert.equal((await rejected.handler(rejected.req(body))).status,503);
+   assert.equal(rejected.events.length,0);
+ }
 });

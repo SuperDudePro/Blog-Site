@@ -80,3 +80,14 @@ export async function qualifyProductionOIDC(site,{env=process.env,fetcher=fetch,
   stage('token-identity-verified');
   await fetchAt(async (url, options) => { const r = await fetcher(url, options); stage('signed-response',r.status); return r; },p.endpoint,{...init,headers:{...init.headers,authorization:'Bearer '+token}},400,null,0);
 }
+
+// Only invoked by the single reviewed qualification installation push.
+export async function qualifyProductionOwnerSend(site,{env=process.env,fetcher=fetch}={}){
+  const p=getProfile(site);
+  ok(env.GITHUB_REPOSITORY===p.repository&&env.GITHUB_REF==='refs/heads/main'&&env.GITHUB_EVENT_NAME==='push'&&env.GITHUB_RUN_ATTEMPT==='1');
+  ok(gitSha(env.GITHUB_SHA)&&runId(env.GITHUB_RUN_ID));
+  const token=await requestGitHubOIDCToken(site,{env,fetcher});
+  const body=JSON.stringify({mode:'owner-qualification-v1',repository:p.repository,head:env.GITHUB_SHA,runId:env.GITHUB_RUN_ID});
+  // One attempt only; never replay an uncertain send.
+  await fetchAt(fetcher,p.endpoint,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body},204,null,0);
+}
