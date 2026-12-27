@@ -83,11 +83,17 @@ export function rssRows(text) {
 }
 export function llmsRows(text) {
   const rows = [];
+  const seen = new Set();
   for (const line of text.split(/\r?\n/)) {
-    if (!line.startsWith('- [')) continue;
+    if (!line.startsWith('- [')) {
+      if (/^\s*(?:[-*+]|\d+[.)])\s/.test(line)) bad('Unexpected llms.txt list format');
+      continue;
+    }
     const m = /^- \[[^\]]*\]\(([^)]+)\)(?:: .*)?$/.exec(line);
     if (!m) bad('Malformed llms.txt index link');
     const url = m[1];
+    if (seen.has(url)) bad('Duplicate llms.txt link: ' + url);
+    seen.add(url);
     if ([ORIGIN+'/about',ORIGIN+'/archive',ORIGIN+'/rss.xml',ORIGIN+'/sitemap.xml'].includes(url)) continue;
     rows.push({url}); // Unknown/foreign URLs are extras, not silently filtered.
   }
