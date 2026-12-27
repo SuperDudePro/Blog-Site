@@ -12,4 +12,4 @@ jobs:
       contents: read
       pull-requests: read
       id-token: write
-    uses: SuperDudePro/Blog-Site/.github/workflows/trusted-post-announcements.yml@1597aaaffff0bb95a0ba0f9567909b9324043852
+    uses: SuperDudePro/Blog-Site/.github/workflows/trusted-post-announcements.yml@17dea4d9889446f386eca63acb376dee58ba2e61
