@@ -1,0 +1,44 @@
+name: Read-only announcement qualification diagnostic
+on:
+  push:
+    branches: [wilbert/45-qualification-diagnostic]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 6ff81dc5ad52b618c876a039d786cfd5d940ce89
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Reproduce exact read-only publication resolution and unsigned probe
+        env:
+          GH_READ_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'EOF'
+          import { publicSites,preparePush } from './publisher/announce/publisherProof.mjs';
+          import { githubReaders } from './publisher/announce/ports.mjs';
+          import { resolveMergedPublisherPulls } from './publisher/lib/postLedgerCloseout.mjs';
+          import { verifyLivePost } from './publisher/lib/postLedger.mjs';
+          import { execFileSync } from 'node:child_process';
+          import { fetchAt,getProfile } from './publisher/announce/post-announcements-wire.mjs';
+          const repository='SuperDudePro/Blog-Site',head='6ff81dc5ad52b618c876a039d786cfd5d940ce89',before='7cb6dc54d804740eb90011972c56ae63740a358a';
+          const p=publicSites[repository], c={...p,repository,floor:p.baseline};
+          const r=githubReaders(c,process.env.GH_READ_TOKEN);
+          const request=async(path,...args)=>{let v=await r.request(path,...args); console.log('read',path.split('/')[1],Array.isArray(v)?v.length:v.status??v.ref??v.number);return v};
+          const plans=await preparePush(c,{...r,request,resolve:resolveMergedPublisherPulls, verify:verifyLivePost,prove:()=>{throw Error('unexpected publication candidate')},sleep:ms=>new Promise(r=>setTimeout(r,ms)),now:Date.now},{repository,head,before,after:head,run:'1'});
+          console.log('plan count',plans.length);
+          const names=execFileSync('git',['--no-pager','diff','--no-ext-diff','--no-textconv','--name-only','-z',before,head,'--','.github/workflows/post-announcements.yml'],{encoding:'utf8'}).split('\0').filter(Boolean);
+          console.log('caller file changed',names.includes('.github/workflows/post-announcements.yml'));
+          const profile=getProfile('OOD'),init={method:'POST',headers:{'content-type':'application/json'},body:'{}'};
+          const probe=async(url,options)=>{const r=await fetch(url,options);console.log('unsigned endpoint status',r.status,'endpoint match',r.url===url);return r};
+          await fetchAt(probe,profile.endpoint,init,401,null,0);
+          console.log('read-only exact qualification stages passed; no token permission and no send');
+          EOF
