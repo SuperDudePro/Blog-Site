@@ -12,6 +12,7 @@ on:
       - wilbert/45-post-announcements
       - wilbert/45-oidc-qualification
       - wilbert/45-token-url-compatibility
+      - wilbert/45-runner-opaque-route
     paths:
       - 'publisher/announce/**'
       - 'api/post-announcements.js'

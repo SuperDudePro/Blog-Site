@@ -219,7 +219,7 @@ test('client mints exact site audience and posts once to exact endpoint', async 
   } });
   assert.equal(urls.length, 2);
 });
-for (const [name, url] of Object.entries({ http: mint.replace('https:', 'http:'), suffix: mint.replace('.githubusercontent.com', '.githubusercontent.com.other.invalid'), credentials: mint.replace('https://', 'https://user@'), port: mint.replace('.com/', '.com:444/'), path: mint.replace('/idtoken?', '/unrelated?') })) {
+for (const [name, url] of Object.entries({ http: mint.replace('https:', 'http:'), suffix: mint.replace('.githubusercontent.com', '.githubusercontent.com.other.invalid'), credentials: mint.replace('https://', 'https://user@'), port: mint.replace('.com/', '.com:444/'), wrongOrigin: mint.replace('pipelinesghubeus1.actions.githubusercontent.com','githubusercontent.com') })) {
   test('client rejects token service URL: ' + name, async () => {
     let called = false;
     await assert.rejects(requestGitHubOIDCToken('OOD', { env: { ...actionEnv(getProfile('OOD')), ACTIONS_ID_TOKEN_REQUEST_URL: url }, fetcher: async () => { called = true; } }), /^Error: oidc_request_failed$/);
@@ -248,7 +248,8 @@ test('runner mint accepts opaque hosted service routing and keeps audience exact
   for(const url of [
     'https://pipelinesghub.actions.githubusercontent.com/tenant/opaque_route/_apis/distributedtask/hubs/Actions/plans/compact-plan/jobs/opaque_job/idtoken?api-version=2.0',
     'https://pipelinesghubeus23.actions.githubusercontent.com/tenant/_apis/distributedtask/hubs/Actions/plans/12345/jobs/ABCDEF/idtoken?api-version=2.0',
-    'https://pipelines.actions.githubusercontent.com/opaque/idtoken?api-version=2.0'
+    'https://pipelines.actions.githubusercontent.com/opaque/idtoken?api-version=2.0',
+    'https://pipelines.actions.githubusercontent.com/opaque:route//service%2Fjob?api-version=2.0'
   ]){
     const result=await requestGitHubOIDCToken('OOD',{env:{...actionEnv(p),ACTIONS_ID_TOKEN_REQUEST_URL:url},fetcher:async(u,i)=>{
       assert.equal(new URL(u).origin,new URL(url).origin);
