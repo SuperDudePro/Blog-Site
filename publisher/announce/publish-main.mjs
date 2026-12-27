@@ -5,7 +5,7 @@ import {need,safeCode,sleep} from './base.mjs';
 import {proveFirst} from './first.mjs';
 import {githubReaders} from './ports.mjs';
 import {publicSites,trustedPush,preparePush} from './publisherProof.mjs';
-import {postVerifiedAnnouncement,qualifyProductionOIDC,qualifyProductionOwnerSend} from './post-announcements-client.mjs';
+import {postVerifiedAnnouncement,qualifyProductionOIDC} from './post-announcements-client.mjs';
 import {resolveMergedPublisherPulls} from '../lib/postLedgerCloseout.mjs';
 import {verifyLivePost} from '../lib/postLedger.mjs';
 
@@ -33,8 +33,6 @@ async function main(){
   if(names.includes('.github/workflows/post-announcements.yml')){
     await qualifyProductionOIDC(p.site,{env,sleep,stage:(phase,status)=>console.log(JSON.stringify({site:p.site,qualification:phase,...(Number.isInteger(status)?{status}:{})}))});
     console.log(JSON.stringify({site:p.site,local:'oidc-qualified',delivery:'not-attempted'}));
-    await qualifyProductionOwnerSend(p.site,{env});
-    console.log(JSON.stringify({site:p.site,local:'owner-only-send-accepted',delivery:'awaiting-provider-proof'}));
   }else console.log(JSON.stringify({site:p.site,local:'no-new-publication'}));
 }
 main().catch(e=>{console.error(JSON.stringify({local:'stopped',reason:safeCode(e)}));process.exitCode=1;});

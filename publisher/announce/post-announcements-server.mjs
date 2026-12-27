@@ -60,53 +60,6 @@ export function createProductionHandler({ site, policy, env = process.env, base,
   } catch { return null; }
 
   const headers = { 'cache-control': 'no-cache' };
-  // Temporary, time-bounded owner-only production transport qualification.
-  // No request can select a recipient, segment, subject or provider path.
-  async function ownerQualification(input,j) {
-    ok(typeof policy.ownerQualificationUntil==='string'&&clock()<utcSeconds(policy.ownerQualificationUntil));
-    ok(exact(input,['mode','repository','head','runId'])&&input.mode==='owner-qualification-v1'&&
-      input.repository===j.repository&&input.head===j.sha&&input.runId===j.runId);
-    ok(env.VERCEL_GIT_COMMIT_SHA===j.sha);
-    const testSegment='08576c66-8eb6-4f79-9e41-18cee6668a37';
-    const ownerHash='114f8dfa996b33c040d0919305a24b91d707baeb457c3a39a2fd9acd929a6747';
-    ok(testSegment!==s.c.segment&&base.sha(testSegment)!==p.segmentHash);
-    const ensureCurrent=async()=>{
-      tokenTime(j,clock(),s.activation);
-      ok(clock()<utcSeconds(policy.ownerQualificationUntil));
-      const marker=await fetchAt(fetcher,s.marker,{method:'GET',headers},200,[s.markerType],8192);
-      ok(await live.markerCommit(strictJSON(marker))===j.sha);
-    };
-    const checkAudience=async()=>{
-      await ensureCurrent();
-      const r=await ports.exchange(fetcher,'https://api.resend.com/contacts?segment_id='+testSegment+'&limit=2',
-        {method:'GET',headers:{authorization:'Bearer '+s.resendKey,accept:'application/json'}},65536);
-      ok(r.status===200);
-      const a=strictJSON(r.text);
-      ok(a?.has_more===false&&Array.isArray(a.data)&&a.data.length===1&&typeof a.data[0].email==='string'&&
-        base.sha(a.data[0].email.trim().toLowerCase())===ownerHash&&a.data[0].unsubscribed===false);
-      await base.sleep(700);
-    };
-    await checkAudience();
-    const c=Object.freeze({...s.c,lane:'test',segment:testSegment,
-      stamp:base.sha(JSON.stringify(['owner-production-qualification-v1',s.c.stamp,testSegment]))});
-    const kv=ports.kvPort(s.kvOrigin,s.kvToken,fetcher),rawApi=ports.resendPort(s.resendKey,fetcher,base.sleep);
-    const d={kv,sleep:base.sleep,now:Date.now,api:async(method,path,body)=>{
-      if(method==='POST'){
-        await checkAudience();
-        if(path==='/broadcasts')ok(body?.segment_id===testSegment&&body.send===false);
-        else ok(/^\/broadcasts\/[0-9a-f-]+\/send$/.test(path));
-      }
-      return rawApi(method,path,body);
-    }};
-    const slug='owner-production-qualification-v1', key=flow.ledgerKey(c,slug),who='OWNER-PRODUCTION-QUALIFICATION-V1-'+p.site;
-    let raw;
-    try{raw=await flow.transition(d,key,null,{v:1,stage:'waiting',stamp:c.stamp,who,mergedMs:Date.now(),created:Date.now()});}
-    catch(error){if(error?.code==='claim-conflict')return emptyResponse(409);throw error;}
-    const body=base.render(c,slug,{title:'Production announcement workflow check',excerpt:'Owner-only verification from the actual production publication workflow. No subscriber announcement was sent.',canonical:p.origin+'/',image:null});
-    const result=await flow.providerFlow(c,d,key,raw,body,checkAudience);
-    ok(await binding.sent(result)===true);
-    return emptyResponse(204);
-  }
   async function verifyLive(e) {
     const marker = async () => {
       const text = await fetchAt(fetcher, s.marker, { method: 'GET', headers }, 200, [s.markerType], 8192);
@@ -135,13 +88,10 @@ export function createProductionHandler({ site, policy, env = process.env, base,
     try { j = await authenticate(auth, value => { phase=value; }); }
     catch { if (auth?.startsWith('Bearer ')) diagnostic('auth-rejected',phase); return emptyResponse(401); }
     diagnostic('auth-accepted','authenticated');
-    let input,e;
-    try {input=strictJSON(await readText(request, MAX_BODY, { exactLength: true }));}
-    catch {return emptyResponse(400);}
-    if(input?.mode==='owner-qualification-v1'&&policy.ownerQualificationUntil){
-      try {return await ownerQualification(input,j);} catch {return emptyResponse(503);}
-    }
-    try {e=validateVerifiedEnvelope(p,input,j,s,clock());} catch {return emptyResponse(400);}
+    let e;
+    try {
+      e = validateVerifiedEnvelope(p, strictJSON(await readText(request, MAX_BODY, { exactLength: true })), j, s, clock());
+    } catch { return emptyResponse(400); }
     try {
       const { c } = s;
       const key = flow.ledgerKey(c, e.slug);
