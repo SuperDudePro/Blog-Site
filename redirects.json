@@ -18,6 +18,426 @@
       "destination": "/section/music-playlists",
       "permanent": true,
       "note": "Retired Blogger Music Playlists label appears in Bing search; preserve the matching current category."
+    },
+    {
+      "source": "/1977-the-year-that-wouldnt-pick-a-lane",
+      "destination": "/post/1977-the-year-that-wouldnt-pick-a-lane",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/1985-the-wrong-algorithm",
+      "destination": "/post/1985-the-wrong-algorithm",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/1993-the-year-everything-was-right-in-front-of-me",
+      "destination": "/post/1993-the-year-everything-was-right-in-front-of-me",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/2000-or-so-things",
+      "destination": "/post/2000-or-so-things",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/2000-or-so-things-november-2026",
+      "destination": "/post/2000-or-so-things-november-2026",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/2000-or-so-things-thanksgiving-2026",
+      "destination": "/post/2000-or-so-things-thanksgiving-2026",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/3-straight-rem-green-out-of-time-automatic-for-the-people",
+      "destination": "/post/3-straight-rem-green-out-of-time-automatic-for-the-people",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/a-message-for-louis",
+      "destination": "/post/a-message-for-louis",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/a-room-from-1983",
+      "destination": "/post/a-room-from-1983",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/advice-1-dont-be-a-dick",
+      "destination": "/post/advice-1-dont-be-a-dick",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/bad-company-40-songs-worth-burning-through",
+      "destination": "/post/bad-company-40-songs-worth-burning-through",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/be-like-mr-walker",
+      "destination": "/post/be-like-mr-walker",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/building-a-personal-operating-system",
+      "destination": "/post/building-a-personal-operating-system",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/closer-to-nomadland-than-i-want-to-admit",
+      "destination": "/post/closer-to-nomadland-than-i-want-to-admit",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/dad-do-you-love-me-enough-to-protect-me",
+      "destination": "/post/dad-do-you-love-me-enough-to-protect-me",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/did-i-shit-myself",
+      "destination": "/post/did-i-shit-myself",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/dont-shoot-me-these-handcuffs-keep-falling-off",
+      "destination": "/post/dont-shoot-me-these-handcuffs-keep-falling-off",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/earlines-mom",
+      "destination": "/post/earlines-mom",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/everything-is-not-yet-lost",
+      "destination": "/post/everything-is-not-yet-lost",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/five-years-before-i-was-born",
+      "destination": "/post/five-years-before-i-was-born",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/google-almost-killed-us",
+      "destination": "/post/google-almost-killed-us",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/grandpa-bought-the-beer",
+      "destination": "/post/grandpa-bought-the-beer",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/how-the-straight-greats-scorecard-works",
+      "destination": "/post/how-the-straight-greats-scorecard-works",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/i-got-another-round",
+      "destination": "/post/i-got-another-round",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/i-hate-everything-but-i-need-the-money",
+      "destination": "/post/i-hate-everything-but-i-need-the-money",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/im-almost-5-dad",
+      "destination": "/post/im-almost-5-dad",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/joe-walsh-34-songs-and-a-familiar-kind-of-crazy",
+      "destination": "/post/joe-walsh-34-songs-and-a-familiar-kind-of-crazy",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/journey-40-songs-and-a-time-machine",
+      "destination": "/post/journey-40-songs-and-a-time-machine",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/little-tommy",
+      "destination": "/post/little-tommy",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/my-friends-had-oregano",
+      "destination": "/post/my-friends-had-oregano",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/none-of-those-roads",
+      "destination": "/post/none-of-those-roads",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/not-everyone-should-teach",
+      "destination": "/post/not-everyone-should-teach",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/not-satisfied",
+      "destination": "/post/not-satisfied",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/ode-to-assholes",
+      "destination": "/post/ode-to-assholes",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/one-senior-one-child-and-a-two-year-old",
+      "destination": "/post/one-senior-one-child-and-a-two-year-old",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/over-and-over",
+      "destination": "/post/over-and-over",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/over-and-over-2-the-judas-factor",
+      "destination": "/post/over-and-over-2-the-judas-factor",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/reasons-to-reconsider-the-80s",
+      "destination": "/post/reasons-to-reconsider-the-80s",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/running-away-running-true",
+      "destination": "/post/running-away-running-true",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/sammy-hagar",
+      "destination": "/post/sammy-hagar",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/slow-travel-the-mission",
+      "destination": "/post/slow-travel-the-mission",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/slow-travel-weather-filter",
+      "destination": "/post/slow-travel-weather-filter",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/stevie-wonder-the-great-songs",
+      "destination": "/post/stevie-wonder-the-great-songs",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/straight-greats-5-rolling-stones-six-straight",
+      "destination": "/post/straight-greats-5-rolling-stones-six-straight",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/straight-greats-6-pink-floyd-four-perfect-albums",
+      "destination": "/post/straight-greats-6-pink-floyd-four-perfect-albums",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/supporting-characters",
+      "destination": "/post/supporting-characters",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/sure-you-will",
+      "destination": "/post/sure-you-will",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-83-hawaii-playlist",
+      "destination": "/post/the-83-hawaii-playlist",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-cloud-is-just-another-box",
+      "destination": "/post/the-cloud-is-just-another-box",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-constraint-system-that-will-pick-our-next-places",
+      "destination": "/post/the-constraint-system-that-will-pick-our-next-places",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-cult-three-great-reincarnations-before-they-fucked-it-up",
+      "destination": "/post/the-cult-three-great-reincarnations-before-they-fucked-it-up",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-fourteen-year-internship",
+      "destination": "/post/the-fourteen-year-internship",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-funk-that-forgot-about-me",
+      "destination": "/post/the-funk-that-forgot-about-me",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-math-isnt-good",
+      "destination": "/post/the-math-isnt-good",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-napkin",
+      "destination": "/post/the-napkin",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-pace-rule-we-are-not-dragging-two-kids-through-the-world",
+      "destination": "/post/the-pace-rule-we-are-not-dragging-two-kids-through-the-world",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-purple-scooter-walk",
+      "destination": "/post/the-purple-scooter-walk",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-teacher-who-thought-nobody-was-listening",
+      "destination": "/post/the-teacher-who-thought-nobody-was-listening",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-wrong-ruler",
+      "destination": "/post/the-wrong-ruler",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/the-zam-coup",
+      "destination": "/post/the-zam-coup",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/there-was-no-ned",
+      "destination": "/post/there-was-no-ned",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/three-straight-1-radiohead",
+      "destination": "/post/three-straight-1-radiohead",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/three-straight-2-aerosmith",
+      "destination": "/post/three-straight-2-aerosmith",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/two-chimps-and-a-time-machine",
+      "destination": "/post/two-chimps-and-a-time-machine",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/we-werent-going-to-tell-her-so-soon",
+      "destination": "/post/we-werent-going-to-tell-her-so-soon",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/what-if-i-dont",
+      "destination": "/post/what-if-i-dont",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/whose-garden-is-it-anyway",
+      "destination": "/post/whose-garden-is-it-anyway",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/why-arent-you-complaining",
+      "destination": "/post/why-arent-you-complaining",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
+    },
+    {
+      "source": "/within-a-listen",
+      "destination": "/post/within-a-listen",
+      "permanent": true,
+      "note": "Explicit historical slug redirect retained by Astro migration."
     }
   ]
 }

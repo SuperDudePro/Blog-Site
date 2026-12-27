@@ -17,6 +17,356 @@
       "source": "/search/label/Music%20Playlists",
       "destination": "/section/music-playlists",
       "permanent": true
+    },
+    {
+      "source": "/1977-the-year-that-wouldnt-pick-a-lane",
+      "destination": "/post/1977-the-year-that-wouldnt-pick-a-lane",
+      "permanent": true
+    },
+    {
+      "source": "/1985-the-wrong-algorithm",
+      "destination": "/post/1985-the-wrong-algorithm",
+      "permanent": true
+    },
+    {
+      "source": "/1993-the-year-everything-was-right-in-front-of-me",
+      "destination": "/post/1993-the-year-everything-was-right-in-front-of-me",
+      "permanent": true
+    },
+    {
+      "source": "/2000-or-so-things",
+      "destination": "/post/2000-or-so-things",
+      "permanent": true
+    },
+    {
+      "source": "/2000-or-so-things-november-2026",
+      "destination": "/post/2000-or-so-things-november-2026",
+      "permanent": true
+    },
+    {
+      "source": "/2000-or-so-things-thanksgiving-2026",
+      "destination": "/post/2000-or-so-things-thanksgiving-2026",
+      "permanent": true
+    },
+    {
+      "source": "/3-straight-rem-green-out-of-time-automatic-for-the-people",
+      "destination": "/post/3-straight-rem-green-out-of-time-automatic-for-the-people",
+      "permanent": true
+    },
+    {
+      "source": "/a-message-for-louis",
+      "destination": "/post/a-message-for-louis",
+      "permanent": true
+    },
+    {
+      "source": "/a-room-from-1983",
+      "destination": "/post/a-room-from-1983",
+      "permanent": true
+    },
+    {
+      "source": "/advice-1-dont-be-a-dick",
+      "destination": "/post/advice-1-dont-be-a-dick",
+      "permanent": true
+    },
+    {
+      "source": "/bad-company-40-songs-worth-burning-through",
+      "destination": "/post/bad-company-40-songs-worth-burning-through",
+      "permanent": true
+    },
+    {
+      "source": "/be-like-mr-walker",
+      "destination": "/post/be-like-mr-walker",
+      "permanent": true
+    },
+    {
+      "source": "/building-a-personal-operating-system",
+      "destination": "/post/building-a-personal-operating-system",
+      "permanent": true
+    },
+    {
+      "source": "/closer-to-nomadland-than-i-want-to-admit",
+      "destination": "/post/closer-to-nomadland-than-i-want-to-admit",
+      "permanent": true
+    },
+    {
+      "source": "/dad-do-you-love-me-enough-to-protect-me",
+      "destination": "/post/dad-do-you-love-me-enough-to-protect-me",
+      "permanent": true
+    },
+    {
+      "source": "/did-i-shit-myself",
+      "destination": "/post/did-i-shit-myself",
+      "permanent": true
+    },
+    {
+      "source": "/dont-shoot-me-these-handcuffs-keep-falling-off",
+      "destination": "/post/dont-shoot-me-these-handcuffs-keep-falling-off",
+      "permanent": true
+    },
+    {
+      "source": "/earlines-mom",
+      "destination": "/post/earlines-mom",
+      "permanent": true
+    },
+    {
+      "source": "/everything-is-not-yet-lost",
+      "destination": "/post/everything-is-not-yet-lost",
+      "permanent": true
+    },
+    {
+      "source": "/five-years-before-i-was-born",
+      "destination": "/post/five-years-before-i-was-born",
+      "permanent": true
+    },
+    {
+      "source": "/google-almost-killed-us",
+      "destination": "/post/google-almost-killed-us",
+      "permanent": true
+    },
+    {
+      "source": "/grandpa-bought-the-beer",
+      "destination": "/post/grandpa-bought-the-beer",
+      "permanent": true
+    },
+    {
+      "source": "/how-the-straight-greats-scorecard-works",
+      "destination": "/post/how-the-straight-greats-scorecard-works",
+      "permanent": true
+    },
+    {
+      "source": "/i-got-another-round",
+      "destination": "/post/i-got-another-round",
+      "permanent": true
+    },
+    {
+      "source": "/i-hate-everything-but-i-need-the-money",
+      "destination": "/post/i-hate-everything-but-i-need-the-money",
+      "permanent": true
+    },
+    {
+      "source": "/im-almost-5-dad",
+      "destination": "/post/im-almost-5-dad",
+      "permanent": true
+    },
+    {
+      "source": "/index.html",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/joe-walsh-34-songs-and-a-familiar-kind-of-crazy",
+      "destination": "/post/joe-walsh-34-songs-and-a-familiar-kind-of-crazy",
+      "permanent": true
+    },
+    {
+      "source": "/journey-40-songs-and-a-time-machine",
+      "destination": "/post/journey-40-songs-and-a-time-machine",
+      "permanent": true
+    },
+    {
+      "source": "/little-tommy",
+      "destination": "/post/little-tommy",
+      "permanent": true
+    },
+    {
+      "source": "/my-friends-had-oregano",
+      "destination": "/post/my-friends-had-oregano",
+      "permanent": true
+    },
+    {
+      "source": "/none-of-those-roads",
+      "destination": "/post/none-of-those-roads",
+      "permanent": true
+    },
+    {
+      "source": "/not-everyone-should-teach",
+      "destination": "/post/not-everyone-should-teach",
+      "permanent": true
+    },
+    {
+      "source": "/not-satisfied",
+      "destination": "/post/not-satisfied",
+      "permanent": true
+    },
+    {
+      "source": "/ode-to-assholes",
+      "destination": "/post/ode-to-assholes",
+      "permanent": true
+    },
+    {
+      "source": "/one-senior-one-child-and-a-two-year-old",
+      "destination": "/post/one-senior-one-child-and-a-two-year-old",
+      "permanent": true
+    },
+    {
+      "source": "/over-and-over",
+      "destination": "/post/over-and-over",
+      "permanent": true
+    },
+    {
+      "source": "/over-and-over-2-the-judas-factor",
+      "destination": "/post/over-and-over-2-the-judas-factor",
+      "permanent": true
+    },
+    {
+      "source": "/reasons-to-reconsider-the-80s",
+      "destination": "/post/reasons-to-reconsider-the-80s",
+      "permanent": true
+    },
+    {
+      "source": "/running-away-running-true",
+      "destination": "/post/running-away-running-true",
+      "permanent": true
+    },
+    {
+      "source": "/sammy-hagar",
+      "destination": "/post/sammy-hagar",
+      "permanent": true
+    },
+    {
+      "source": "/slow-travel-the-mission",
+      "destination": "/post/slow-travel-the-mission",
+      "permanent": true
+    },
+    {
+      "source": "/slow-travel-weather-filter",
+      "destination": "/post/slow-travel-weather-filter",
+      "permanent": true
+    },
+    {
+      "source": "/stevie-wonder-the-great-songs",
+      "destination": "/post/stevie-wonder-the-great-songs",
+      "permanent": true
+    },
+    {
+      "source": "/straight-greats-5-rolling-stones-six-straight",
+      "destination": "/post/straight-greats-5-rolling-stones-six-straight",
+      "permanent": true
+    },
+    {
+      "source": "/straight-greats-6-pink-floyd-four-perfect-albums",
+      "destination": "/post/straight-greats-6-pink-floyd-four-perfect-albums",
+      "permanent": true
+    },
+    {
+      "source": "/supporting-characters",
+      "destination": "/post/supporting-characters",
+      "permanent": true
+    },
+    {
+      "source": "/sure-you-will",
+      "destination": "/post/sure-you-will",
+      "permanent": true
+    },
+    {
+      "source": "/the-83-hawaii-playlist",
+      "destination": "/post/the-83-hawaii-playlist",
+      "permanent": true
+    },
+    {
+      "source": "/the-cloud-is-just-another-box",
+      "destination": "/post/the-cloud-is-just-another-box",
+      "permanent": true
+    },
+    {
+      "source": "/the-constraint-system-that-will-pick-our-next-places",
+      "destination": "/post/the-constraint-system-that-will-pick-our-next-places",
+      "permanent": true
+    },
+    {
+      "source": "/the-cult-three-great-reincarnations-before-they-fucked-it-up",
+      "destination": "/post/the-cult-three-great-reincarnations-before-they-fucked-it-up",
+      "permanent": true
+    },
+    {
+      "source": "/the-fourteen-year-internship",
+      "destination": "/post/the-fourteen-year-internship",
+      "permanent": true
+    },
+    {
+      "source": "/the-funk-that-forgot-about-me",
+      "destination": "/post/the-funk-that-forgot-about-me",
+      "permanent": true
+    },
+    {
+      "source": "/the-math-isnt-good",
+      "destination": "/post/the-math-isnt-good",
+      "permanent": true
+    },
+    {
+      "source": "/the-napkin",
+      "destination": "/post/the-napkin",
+      "permanent": true
+    },
+    {
+      "source": "/the-pace-rule-we-are-not-dragging-two-kids-through-the-world",
+      "destination": "/post/the-pace-rule-we-are-not-dragging-two-kids-through-the-world",
+      "permanent": true
+    },
+    {
+      "source": "/the-purple-scooter-walk",
+      "destination": "/post/the-purple-scooter-walk",
+      "permanent": true
+    },
+    {
+      "source": "/the-teacher-who-thought-nobody-was-listening",
+      "destination": "/post/the-teacher-who-thought-nobody-was-listening",
+      "permanent": true
+    },
+    {
+      "source": "/the-wrong-ruler",
+      "destination": "/post/the-wrong-ruler",
+      "permanent": true
+    },
+    {
+      "source": "/the-zam-coup",
+      "destination": "/post/the-zam-coup",
+      "permanent": true
+    },
+    {
+      "source": "/there-was-no-ned",
+      "destination": "/post/there-was-no-ned",
+      "permanent": true
+    },
+    {
+      "source": "/three-straight-1-radiohead",
+      "destination": "/post/three-straight-1-radiohead",
+      "permanent": true
+    },
+    {
+      "source": "/three-straight-2-aerosmith",
+      "destination": "/post/three-straight-2-aerosmith",
+      "permanent": true
+    },
+    {
+      "source": "/two-chimps-and-a-time-machine",
+      "destination": "/post/two-chimps-and-a-time-machine",
+      "permanent": true
+    },
+    {
+      "source": "/we-werent-going-to-tell-her-so-soon",
+      "destination": "/post/we-werent-going-to-tell-her-so-soon",
+      "permanent": true
+    },
+    {
+      "source": "/what-if-i-dont",
+      "destination": "/post/what-if-i-dont",
+      "permanent": true
+    },
+    {
+      "source": "/whose-garden-is-it-anyway",
+      "destination": "/post/whose-garden-is-it-anyway",
+      "permanent": true
+    },
+    {
+      "source": "/why-arent-you-complaining",
+      "destination": "/post/why-arent-you-complaining",
+      "permanent": true
+    },
+    {
+      "source": "/within-a-listen",
+      "destination": "/post/within-a-listen",
+      "permanent": true
     }
   ],
   "headers": [
@@ -64,5 +414,5 @@
       ]
     }
   ],
-  "buildCommand": "npm run build:deploy"
+  "buildCommand": "npm run build:astro:deploy"
 }

@@ -9,7 +9,14 @@ type Props = {
 export function RotatingGallery({ images, intervalMs = 6000 }: Props) {
   const [index, setIndex] = useState(0);
   // Start paused for reduced-motion users; everyone can pause or resume (WCAG 2.2.2).
-  const [paused, setPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [paused, setPaused] = useState(true);
+  useEffect(() => {
+    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setPaused(preference.matches);
+    const onChange = (event: MediaQueryListEvent) => setPaused(event.matches);
+    preference.addEventListener('change', onChange);
+    return () => preference.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (images.length < 2 || paused) return;

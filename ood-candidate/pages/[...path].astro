@@ -1,0 +1,12 @@
+---
+import Document from '../components/Document.astro';
+import {catalog} from '../catalog';
+import {renderEntry} from '../render';
+export function getStaticPaths(){
+  const {entries}=catalog();
+  return entries.filter(entry=>entry.kind!=='static').map(entry=>({params:{path:entry.path==='/'?undefined:entry.path.slice(1)},props:{entry}}));
+}
+const {entry}=Astro.props;
+const rendered=renderEntry(entry);
+---
+<Document rendered={rendered}/>
