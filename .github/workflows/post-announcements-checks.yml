@@ -1,0 +1,32 @@
+name: Post announcement checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'publisher/announce/**'
+      - 'api/post-announcements.js'
+      - '.github/workflows/post-announcements*.yml'
+      - '.github/workflows/trusted-post-announcements.yml'
+  push:
+    branches:
+      - wilbert/45-post-announcements
+    paths:
+      - 'publisher/announce/**'
+      - 'api/post-announcements.js'
+      - '.github/workflows/post-announcements*.yml'
+      - '.github/workflows/trusted-post-announcements.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          check-latest: false
+      - run: node --test publisher/announce/*.test.mjs

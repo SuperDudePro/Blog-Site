@@ -1,0 +1,15 @@
+name: New post announcements
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: read
+jobs:
+  announce:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.run_attempt == '1'
+    permissions:
+      contents: read
+      pull-requests: read
+      id-token: write
+    uses: SuperDudePro/Blog-Site/.github/workflows/trusted-post-announcements.yml@19d89ba7ef9470394033881311035fbc33eb61db
