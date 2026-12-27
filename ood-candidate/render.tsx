@@ -97,7 +97,7 @@ export function renderEntry(entry:Entry){
       ):undefined;
       installDirectory(directory);
       try{
-        const html=renderToString(<SiteIsland/>);
+        const html=renderToString(<SiteIsland/>).replace(/<article data-static-post=""/g,'<article data-static-post');
         ensure(html.length>100,'Empty React SSR at '+entry.path);
         if(entry.article)ensure(html.includes(entry.article.bodyHtml),'PostPage did not render complete original bodyHtml: '+entry.path+'. Inspect the logged PostPage state and loader lines.');
         const doc=dom.window.document;

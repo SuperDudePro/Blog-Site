@@ -21,9 +21,9 @@ try{
     try{
       const response=await page.goto(base+p,{waitUntil:'load',timeout:25000});
       assert.equal(response.status(),200);
-      const info=await page.evaluate(()=>({h1:document.querySelectorAll('main h1').length,main:document.querySelectorAll('main').length,overflow:document.documentElement.scrollWidth>innerWidth+4,images:[...document.querySelectorAll('article.post-article img')].every(i=>i.getAttribute('src')&&i.hasAttribute('alt'))}));
+      const info=await page.evaluate(()=>({h1:document.querySelectorAll('main h1').length,main:document.querySelectorAll('main').length,overflow:document.documentElement.scrollWidth>innerWidth+4,images:[...document.querySelectorAll('.post-article img')].every(i=>i.getAttribute('src')&&i.hasAttribute('alt'))}));
       assert.deepEqual(info,{h1:1,main:1,overflow:false,images:true});
-      if(p.startsWith('/post/'))assert.ok(await page.locator('article.post-article').count(),'missing article');
+      if(p.startsWith('/post/'))assert.ok(await page.locator('article[data-static-post] .post-article').count(),'missing article');
       completed.push(p);
     }catch(e){errors.push([p,'route',e.message]);}
   }
@@ -40,6 +40,11 @@ try{
   await page.evaluate(()=>{location.hash='main-content'});
   await page.waitForTimeout(100);
   assert.equal(new URL(page.url()).pathname,current,'Heading hash changed route');
+  await page.getByRole('textbox',{name:'Your response'}).fill('Synthetic no-send draft');
+  await page.getByRole('button',{name:'Continue to send'}).click();
+  await page.waitForURL(/\/contact\?replyTo=/);
+  assert.equal(await page.locator('textarea[name="message"]').inputValue(),'Synthetic no-send draft');
+  // Do not submit the contact form or make any API POST.
   await page.goto(base+'/#'+current,{waitUntil:'load'});
   await page.waitForURL(base+current);
   assert.equal((await page.goto(base+'/post/__ood_missing_test',{waitUntil:'load'})).status(),404);

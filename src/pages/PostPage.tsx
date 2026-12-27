@@ -15,20 +15,20 @@ type Props = { slug: string };
 
 function PostHero({ post }: { post: PostMetadata }) {
   return (
-    <section className="page-hero page-hero--post">
-      <div>
-        <span className="eyebrow">{getPostCategoryName(post)}</span>
-        <h1>{post.title}</h1>
-        <p className="lead">{post.excerpt}</p>
-        <p className="post-page__meta">{formatPostDate(post)}</p>
-        <div className="hero__actions">
-          <SiteLink className="button button--primary" href={sectionPath(getPostCategoryKey(post))}>More in this category</SiteLink>
-          {post.section === "music-playlists" ? <SiteLink className="button button--ghost" href="/playlists">All playlists</SiteLink> : <SiteLink className="button button--ghost" href="/archive">Search the archive</SiteLink>}
-        </div>
+    <header className="page-hero page-hero--post post-hero-heading">
+      <h1>{post.title}</h1>
+      <span className="eyebrow">{getPostCategoryName(post)}</span>
+      <p className="lead">{post.excerpt}</p>
+      <p className="post-page__meta">{formatPostDate(post)}</p>
+      <div className="hero__actions">
+        <SiteLink className="button button--primary" href={sectionPath(getPostCategoryKey(post))}>More in this category</SiteLink>
+        {post.section === "music-playlists" ? <SiteLink className="button button--ghost" href="/playlists">All playlists</SiteLink> : <SiteLink className="button button--ghost" href="/archive">Search the archive</SiteLink>}
       </div>
-      <FeaturedImage src={post.heroImage} alt={post.heroAlt} className="feature-image" />
-    </section>
+    </header>
   );
+}
+function PostHeroImage({ post }: { post: PostMetadata }) {
+  return <div className="page-hero page-hero--post post-hero-image"><FeaturedImage src={post.heroImage} alt={post.heroAlt} className="feature-image" /></div>;
 }
 
 export function PostPage({ slug }: Props) {
@@ -60,6 +60,7 @@ export function PostPage({ slug }: Props) {
       return (
         <div className="page-wrap">
           <PostHero post={metadata} />
+          <PostHeroImage post={metadata} />
           <article className="post-article" aria-busy="true"><p className="lead">Loading post…</p></article>
         </div>
       );
@@ -90,14 +91,17 @@ export function PostPage({ slug }: Props) {
 
   return (
     <div className="page-wrap">
+      <article data-static-post="">
       <PostHero post={post} />
+      <PostHeroImage post={post} />
 
       {post.section === "music-playlists" ? <nav className="content-band" aria-label="Playlist directory"><SiteLink className="button button--ghost" href="/playlists">Browse all playlists by year, era, artist, Straight Greats, or miscellaneous</SiteLink></nav> : null}
       {post.section === 'music-playlists' && extractYouTubePlaylists(post).length > 0 ? <section className="music-post__playlists" aria-label="Listen to the playlists"><h2>Listen here</h2><YouTubePlaylistPlayers key={post.slug} post={post} playlists={extractYouTubePlaylists(post)} /></section> : null}
-      <article className="post-article">
+      <div className="post-article">
         <div dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
         <PostResponsePrompt key={post.slug} slug={post.slug} title={post.title} />
         <SharePost title={post.title} excerpt={post.excerpt} url={shareUrl} {...(shareImage ? { image: shareImage } : {})} />
+      </div>
       </article>
       {related.length > 0 && (
         <section className="content-band" aria-labelledby="related-posts-title">

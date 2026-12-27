@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {output,state,tree,json,text,normalize,pageFile,canonicalOrigin,verifyPin,files} from './common.mjs';
 import {makeServer} from './server.mjs';
+import {live} from '../../publisher/announce/site-binding.mjs';
 verifyPin();
 const manifest=json(path.join(state,'catalog.json'));
 const baseline=json(path.join(state,'baseline.json'));
@@ -60,6 +61,10 @@ for(const route of manifest.paths){
   const payload=JSON.parse(doc.getElementById('ood-article')?.textContent||'null');
   if(posts.has(route)){
     const meta=posts.get(route);
+    const proof=live.article(source,canonicalOrigin+route);
+    assert.equal(proof.title,meta.title,'Existing publisher article title mismatch '+route);
+    assert.ok(proof.staticArticle,'Existing production publisher rejected '+route);
+    assert.equal(doc.querySelectorAll('article[data-static-post]').length,1);
     assert.equal(payload.slug,meta.slug,'Wrong post payload '+route);
     assert.ok(payload.bodyHtml?.trim(),'Empty body '+route);
     assert.ok(source.includes(payload.bodyHtml),'Original complete body not present '+route);

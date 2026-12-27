@@ -30,8 +30,8 @@ try {
           main: document.querySelectorAll('main').length,
           overflow: document.documentElement.scrollWidth > window.innerWidth + 4,
           heading: document.querySelector('main h1')?.textContent?.trim(),
-          postImageCount: document.querySelectorAll('article.post-article img').length,
-          images: [...document.querySelectorAll('article.post-article img')].map(el => ({ src: el.getAttribute('src'), alt: el.getAttribute('alt') })),
+          postImageCount: document.querySelectorAll('.post-article img').length,
+          images: [...document.querySelectorAll('.post-article img')].map(el => ({ src: el.getAttribute('src'), alt: el.getAttribute('alt') })),
           invalidInternalLinks: [...document.querySelectorAll('a[href]')].filter(a => a.getAttribute('href')?.startsWith('/post/')).filter(a => !a.pathname || a.pathname === '/post/').length
         }));
         assert.equal(info.h1, 1, route + ' H1 count');
@@ -41,7 +41,7 @@ try {
           // Publishing 2.0 permits author-selected zero body images; validate any images that exist.
           assert.ok(info.images.every(i => i.src && i.alt !== null), route + ' image src/alt missing');
           // Force lazy inline images to load and verify decoded bytes, not just DOM tags.
-          const decoded = await page.locator('article.post-article img').evaluateAll(async (images) =>
+          const decoded = await page.locator('.post-article img').evaluateAll(async (images) =>
             Promise.all(images.map(async (img) => {
               img.loading = 'eager';
               const timeout = new Promise(resolve => setTimeout(() => resolve(false), 12000));
