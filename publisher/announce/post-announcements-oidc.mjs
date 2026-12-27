@@ -55,33 +55,49 @@ export function createOIDCVerifier(p, pin, activation, { fetcher = fetch, clock 
     }
     return inFlight;
   }
-  return async function authenticate(auth) {
+  return async function authenticate(auth, stage = () => {}) {
+    stage('token-header');
     ok(typeof auth === 'string' && auth.startsWith('Bearer '));
     const token = auth.slice(7);
     ok(compact(token));
     const [a, b, c] = token.split('.');
+    stage('jwt-header');
     const h = strictJSON(decoder.decode(unb64(a, 1024)));
     ok(record(h) && h.alg === 'RS256' && typeof h.kid === 'string' && KID.test(h.kid));
     ok(Object.keys(h).every(k => ['alg', 'kid', 'typ', 'x5t', 'x5t#S256'].includes(k)) && (h.typ === undefined || h.typ === 'JWT'));
     if (h.x5t !== undefined) ok(unb64(h.x5t, 20).length === 20);
     if (h['x5t#S256'] !== undefined) ok(unb64(h['x5t#S256'], 32).length === 32);
+    stage('jwt-payload');
     const j = strictJSON(decoder.decode(unb64(b, 8192)));
     const signature = unb64(c, 512);
+    stage('issuer-audience');
     ok(record(j) && j.iss === ISSUER && j.aud === p.endpoint);
+    stage('subject');
     ok(j.sub === 'repo:' + p.repository + ':ref:refs/heads/main');
+    stage('repository');
     ok(j.repository === p.repository && j.repository_id === p.repositoryId && j.repository_owner === OWNER && j.repository_owner_id === OWNER_ID);
+    stage('ref-event');
     ok(j.ref === 'refs/heads/main' && j.ref_type === 'branch' && j.event_name === 'push');
+    stage('runner-attempt');
     ok(j.run_attempt === '1' && j.runner_environment === 'github-hosted');
+    stage('workflow-pin');
     ok(j.workflow_ref === p.workflow && j.job_workflow_ref === REUSABLE + '@' + pin && j.job_workflow_sha === pin);
+    stage('environment');
     ok(!Object.keys(j).some(k => k === 'environment' || k.startsWith('environment_')));
+    stage('pr-refs');
     ok((j.base_ref === undefined || j.base_ref === '') && (j.head_ref === undefined || j.head_ref === ''));
+    stage('head-run');
     ok(gitSha(j.sha) && runId(j.run_id));
+    stage('token-time');
     tokenTime(j, clock(), activation);
     // An unknown kid cannot induce a fetch while the bounded cache is fresh.
+    stage('issuer-key');
     const entry = (await issuerKeys()).get(h.kid);
     ok(entry && signature.length === entry.bytes);
+    stage('signature');
     ok(verify('RSA-SHA256', Buffer.from(a + '.' + b, 'ascii'), { key: entry.key, padding: constants.RSA_PKCS1_PADDING }, signature));
     tokenTime(j, clock(), activation);
+    stage('authenticated');
     return Object.freeze({ repository: j.repository, sha: j.sha, runId: j.run_id, iat: j.iat, nbf: j.nbf, exp: j.exp });
   };
 }

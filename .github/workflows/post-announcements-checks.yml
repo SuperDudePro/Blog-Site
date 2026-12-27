@@ -10,6 +10,7 @@ on:
   push:
     branches:
       - wilbert/45-post-announcements
+      - wilbert/45-oidc-qualification
     paths:
       - 'publisher/announce/**'
       - 'api/post-announcements.js'

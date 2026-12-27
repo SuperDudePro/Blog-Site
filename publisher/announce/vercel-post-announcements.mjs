@@ -6,6 +6,14 @@ import * as ports from './ports.mjs';
 import { createProductionHandler, nodeVercel } from './post-announcements-server.mjs';
 
 export function vercelPostAnnouncements({ site, policy, binding, live }) {
-  const handler = createProductionHandler({ site, policy, binding, live, base, flow, ports });
+  // Log fixed stage names only, never the tokens, claims, headers or request bodies.
+  // Rate-limit rejected diagnostics per warm instance.
+  let lastRejected=0;
+  const diagnostic=(result,phase)=>{
+    const now=Date.now();
+    if(result==='auth-rejected'){if(now-lastRejected<30000)return;lastRejected=now;}
+    console.info(JSON.stringify({site,announcementAuth:result,phase}));
+  };
+  const handler = createProductionHandler({ site, policy, binding, live, base, flow, ports, diagnostic });
   return nodeVercel(handler, site, stream => Readable.toWeb(stream));
 }
