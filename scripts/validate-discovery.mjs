@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 import { classifyPublicResource, rawPublicPath } from './public-resource.mjs';
+import {verifyLogin,siteLoginOptions} from './shared-comments/emit-login.mjs';
 
 const [origin, mode, generator] = process.argv.slice(2);
 if (!origin || !['--sitemap', '--built'].includes(mode)) {
@@ -66,6 +67,13 @@ if (mode === '--sitemap') {
     const directory = relative(dist, file).split(sep).slice(0, -1).join('/');
     return [directory ? `/${directory}` : '/', file];
   }));
+  // The standalone token-confirmation page is intentionally never public discovery content.
+  // Accept only the exact independently generated five-file bundle, not an arbitrary noindex page.
+  if (pages.has('/comments-login')) {
+    if (routes.has('/comments-login')) fail('dist', 'comment sign-in must not appear in sitemap');
+    try { verifyLogin(siteLoginOptions(process.cwd(),dist)); } catch { fail('dist', 'Invalid standalone comment sign-in bundle'); }
+    pages.delete('/comments-login');
+  }
   for (const route of pages.keys()) if (!routes.has(route)) fail('dist', `generated page ${route} is absent from sitemap`);
 
   for (const route of routes) {

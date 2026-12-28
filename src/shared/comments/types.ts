@@ -66,6 +66,7 @@ export interface PrivacyExportPayload {
   exportedAt: string;
   user: SessionUser;
   comments: ExportedCommentRecord[];
+  reports: { id: string; post: string; reason: string; createdAt: string }[];
 }
 
 /* Moderation contracts: executed strictly via injected verified owner callbacks */
