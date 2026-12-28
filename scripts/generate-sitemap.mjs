@@ -1,3 +1,4 @@
+import { writeCommentsManifest } from './comments-manifest.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { readPosts } from './read-posts.mjs';
@@ -39,4 +40,5 @@ const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.s
 const outPath = path.join(process.cwd(), 'public', 'sitemap.xml');
 fs.mkdirSync(path.dirname(outPath), { recursive: true });
 fs.writeFileSync(outPath, xml);
+writeCommentsManifest(xml, { origin: 'https://ourolddad.com', prefix: '/post/' });
 console.log(`Generated public/sitemap.xml with ${urls.length} URLs.`);

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {JSDOM} from 'jsdom';
 import {output,state,tree,json,text,normalize,pageFile,canonicalOrigin,verifyPin,files} from './common.mjs';
 import {makeServer} from './server.mjs';
+import {verifyLogin,siteLoginOptions} from '../shared-comments/emit-login.mjs';
 import {live} from '../../publisher/announce/site-binding.mjs';
 verifyPin();
 const manifest=json(path.join(state,'catalog.json'));
@@ -117,7 +118,10 @@ for(const [from,to] of Object.entries(aliases)){
   if(from==='/index.html')continue;
   assert.ok(!fs.existsSync(pageFile(from)),'Alias unexpectedly emitted static index: '+from);report.legacy++;
 }
+verifyLogin(siteLoginOptions(tree,output));
+assert.ok(!canonical.has('/comments-login'),'Login is not an editorial route');
 const expectedPages=new Set(manifest.paths.map(p=>pageFile(p)));
+expectedPages.add(path.join(output,'comments-login/index.html'));
 
 for(const f of files(path.join(tree,'public/wilbert')).filter(f=>f.endsWith('.html')))expectedPages.add(path.join(output,'wilbert',path.relative(path.join(tree,'public/wilbert'),f)));
 expectedPages.add(path.join(output,'404.html'));expectedPages.add(path.join(output,'404/index.html'));
