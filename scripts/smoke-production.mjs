@@ -112,18 +112,19 @@ if (config.articlePrefix) {
   config.routes.push(articlePath);
 }
 
-let homeHead;
+let homeDocument;
 for (const path of config.routes) {
   const response = await get(absolute(path));
   assert.equal(response.status, 200, `${path}: HTTP ${response.status}`);
   assert.match(response.headers.get('content-type') || '', /text\/html/i, `${path}: not HTML`);
-  const head = metadata(await response.text(), path);
-  if (path === '/') homeHead = head;
+  const html = await response.text();
+  metadata(html, path);
+  if (path === '/') homeDocument = html;
   console.log(`Checked ${absolute(path)}`);
 }
 
 // A missing client bundle can leave metadata intact but break every interactive page.
-const moduleTag = [...homeHead.matchAll(/<script\b[^>]*type=["']module["'][^>]*>/gi)].map(([tag]) => attributes(tag)).find((tag) => tag.src?.startsWith('/assets/'));
+const moduleTag = [...homeDocument.matchAll(/<script\b[^>]*type=["']module["'][^>]*>/gi)].map(([tag]) => attributes(tag)).find((tag) => /^\/(?:assets|_astro)\/[a-zA-Z0-9._-]+\.js$/.test(tag.src || ''));
 assert.ok(moduleTag, 'home page has no client module');
 const asset = await get(`${origin}${moduleTag.src}`);
 assert.equal(asset.status, 200, `client module returned HTTP ${asset.status}`);

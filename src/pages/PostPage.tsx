@@ -1,3 +1,4 @@
+import {ReaderCommentsMount} from '../shared/comments/ReaderCommentsMount';
 import { useEffect, useState } from 'react';
 import { FeaturedImage } from '../components/FeaturedImage';
 import { PostCard } from '../components/PostCard';
@@ -103,6 +104,7 @@ export function PostPage({ slug }: Props) {
         <SharePost title={post.title} excerpt={post.excerpt} url={shareUrl} {...(shareImage ? { image: shareImage } : {})} />
       </div>
       </article>
+      {post.slug === slug && <ReaderCommentsMount post={post.slug} />}
       {related.length > 0 && (
         <section className="content-band" aria-labelledby="related-posts-title">
           <div className="section-heading"><span className="eyebrow">keep reading</span><h2 id="related-posts-title">Related pieces</h2></div>

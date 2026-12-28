@@ -28,6 +28,12 @@ export function makeServer(){
       if(raw!==route)return redirect(route);
       return send(200,pageFile(route));
     }
+    if(route==='/comments-login'){
+      const login=path.join(output,'comments-login/index.html');
+      if(!fs.existsSync(login))return missing();
+      if(raw!=='/comments-login/')return redirect('/comments-login/');
+      return send(200,login);
+    }
     if(route==='/404'||route==='/404.html')return missing();
     const file=path.resolve(output,'.'+decoded);
     if(!file.startsWith(output+path.sep)||!fs.existsSync(file)||!fs.statSync(file).isFile())return missing();
