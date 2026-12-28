@@ -13,6 +13,8 @@ export default defineConfig({
   devToolbar:{enabled:false},
   vite:{
     plugins:[candidatePlugin()],
+    // Expose only the explicit public comments toggle to the Astro/Vite bundle.
+    define:{'import.meta.env.VITE_COMMENTS_ENABLED':JSON.stringify(process.env.VITE_COMMENTS_ENABLED==='true'?'true':'false')},
     esbuild:{jsx:'automatic'},
     resolve:{dedupe:['react','react-dom']},
     ssr:{external:['jsdom']},
