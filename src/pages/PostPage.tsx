@@ -100,11 +100,10 @@ export function PostPage({ slug }: Props) {
       {post.section === 'music-playlists' && extractYouTubePlaylists(post).length > 0 ? <section className="music-post__playlists" aria-label="Listen to the playlists"><h2>Listen here</h2><YouTubePlaylistPlayers key={post.slug} post={post} playlists={extractYouTubePlaylists(post)} /></section> : null}
       <div className="post-article">
         <div dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
-        <PostResponsePrompt key={post.slug} slug={post.slug} title={post.title} />
         <SharePost title={post.title} excerpt={post.excerpt} url={shareUrl} {...(shareImage ? { image: shareImage } : {})} />
       </div>
       </article>
-      {post.slug === slug && <ReaderCommentsMount post={post.slug} />}
+      {post.slug === slug && <ReaderCommentsMount post={post.slug} fallback={<PostResponsePrompt key={post.slug} slug={post.slug} title={post.title} />} />}
       {related.length > 0 && (
         <section className="content-band" aria-labelledby="related-posts-title">
           <div className="section-heading"><span className="eyebrow">keep reading</span><h2 id="related-posts-title">Related pieces</h2></div>
