@@ -7,7 +7,7 @@ import {tree,work,state,output,check,text,json,save,run,runSource,verifyPin,file
 import {discover} from './adapter.mjs';
 import {emitLogin,siteLoginOptions} from '../shared-comments/emit-login.mjs';
 verifyPin();
-execFileSync(process.execPath,['--test','lib/shared-comments/site-runtime/site-runtime.test.mjs','lib/shared-comments/site-runtime/deployment.test.mjs'],{cwd:tree,stdio:'inherit'});
+execFileSync(process.execPath,['--test','lib/shared-comments/site-runtime/site-runtime.test.mjs','lib/shared-comments/site-runtime/deployment.test.mjs','lib/shared-comments/site-runtime/reader-client.test.mjs'],{cwd:tree,stdio:'inherit'});
 const sourceRequire=createRequire(path.join(tree,'package.json'));
 for(const name of ['react','react-dom','react-dom/server','react-dom/client'])sourceRequire.resolve(name);
 const appPackage=json(path.join(tree,'package.json'));

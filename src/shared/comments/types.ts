@@ -57,6 +57,7 @@ export interface ExportedCommentRecord {
   id: string;
   post: string;
   parentId: string | null;
+  author: string;
   body: string;
   status: CommentStatus;
   createdAt: string;
@@ -112,6 +113,7 @@ export interface ModerationTransport {
     post: string;
     commentId: string;
     decision: ModerationDecision;
+    expectedStatus: CommentStatus;
     reason: string;
     idempotencyKey: string;
     signal?: AbortSignal;

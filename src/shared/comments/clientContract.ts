@@ -72,14 +72,16 @@ export function createPost(fetchImpl: typeof fetch = (...args) => fetch(...args)
         redirect: 'error',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(payload),
-        signal,
+        ...(signal ? { signal } : {}),
       });
     } catch {
       return signal?.aborted
         ? { ok: false, code: 'aborted', error: 'The request was cancelled.' }
         : { ok: false, code: 'network_error', error: 'Could not reach the server.' };
     }
-    return response.json().catch(() => null);
+    const value = await response.json().catch(() => null);
+    if (!response.ok && isObject(value) && value.ok === true) return MALFORMED;
+    return value;
   };
 }
 
@@ -142,7 +144,7 @@ export function createDecider(
     const slot = JSON.stringify(request);
     const idempotencyKey = keys.get(slot) ?? newKey();
     keys.set(slot, idempotencyKey);
-    const reply = await transport.decide({ ...request, idempotencyKey, signal });
+    const reply = await transport.decide({ ...request, idempotencyKey, ...(signal ? { signal } : {}) });
     const result = read<Receipt>(reply, (v) =>
       v.id === item.id && v.status === RESULTS[decision] && isText(v.auditId));
     // Keep the key while the outcome is unknown, so a manual retry returns the same receipt.

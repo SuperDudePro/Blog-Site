@@ -40,5 +40,8 @@ export function writeCommentsManifest(xml, config, root = process.cwd()) {
   const slugs = publishedPosts(xml, config);
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, 'export default ' + JSON.stringify(slugs) + ';\n');
+  const clientOut = resolve(root, 'src/shared/comments/published.generated.json');
+  mkdirSync(dirname(clientOut), { recursive: true });
+  writeFileSync(clientOut, JSON.stringify(slugs) + '\n');
   return slugs;
 }
