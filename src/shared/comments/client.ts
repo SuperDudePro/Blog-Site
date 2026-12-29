@@ -271,7 +271,10 @@ export function createCommentsClient(endpoint = '/api/comments'): CommentsClient
           ...(signal ? { signal } : {}),
         }
       );
-      if (!res.ok) return res;
+      // Anonymous public reads have no comment session to expire. A hosting/auth
+      // gate can reject the request independently of the site's comment service.
+      if (!res.ok) return res.code === 'unauthorized' || res.code === 'csrf_invalid'
+        ? normalizeFailure('service_unavailable') : res;
       if (!Array.isArray(res.comments) || !res.comments.every(c => c && typeof c.id === 'string' && (c.parentId === null || typeof c.parentId === 'string') && typeof c.author === 'string' && typeof c.body === 'string' && typeof c.createdAt === 'string') || !(res.nextCursor === null || typeof res.nextCursor === 'string')) return normalizeFailure(undefined);
       return { ok: true, comments: res.comments, nextCursor: res.nextCursor };
     },
@@ -280,8 +283,11 @@ export function createCommentsClient(endpoint = '/api/comments'): CommentsClient
       return readSession(post, signal);
     },
 
-    requestSignIn({ email, signal }) {
-      return postAction<Record<string, never>>({ action: 'signin', email: email.trim() }, signal);
+    async requestSignIn({ email, signal }) {
+      const result = await postAction<Record<string, never>>({ action: 'signin', email: email.trim() }, signal);
+      // Requesting the initial email does not require an existing reader session.
+      return !result.ok && (result.code === 'unauthorized' || result.code === 'csrf_invalid')
+        ? normalizeFailure('service_unavailable') : result;
     },
 
     verifySignIn({ token, displayName, signal }) {
