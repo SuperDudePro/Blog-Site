@@ -96,7 +96,8 @@ export function SiteShell({ children }: Props) {
             style={{
               alignItems: 'flex-start',
               alignSelf: 'flex-start',
-              flexWrap: 'nowrap',
+              flexWrap: 'wrap',
+              maxWidth: '100%',
               gap: '0.25rem',
             }}
           >
