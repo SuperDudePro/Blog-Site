@@ -27,3 +27,8 @@ The browser audit visits the routes in `scripts/quality-routes.json` (home, arch
 - For performance changes, inspect route-specific network requests and image dimensions/delivery, and compare CI LCP/CLS with prior reports. If real-user metrics are available, prefer those for prioritization.
 
 This checklist deliberately keeps judgment-heavy accessibility and performance decisions with a human reviewer. The automated sample does not cover every route, every viewport, or every interaction.
+
+
+## Wilbert shared quality contract v2
+
+Run the existing build and `npm run audit:quality` (Chrome required). CI uploads `quality-report.json` with schema version, source commit, coverage, explicit PASS/FAIL/INCOMPLETE, initial and expanded-state axe results, overflow and site-specific journey evidence. Serious/critical WCAG and best-practice findings, overflow beyond 4px, missing required states and existing asset budgets fail the run. Manual review and external link checks are not certified by a passing report. Configured desktop and representative mobile routes are checked; not every historical article. No additional scheduled CI runs are introduced.
