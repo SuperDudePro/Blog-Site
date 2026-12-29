@@ -25,6 +25,7 @@ jobs:
         run: python3 scripts/test_write_transport.py
       - run: npm ci
       - run: npm run build
+      - run: node --test scripts/quality-contract.test.mjs
       - run: npm run audit:quality
         env:
           CHROME_PATH: /usr/bin/google-chrome
