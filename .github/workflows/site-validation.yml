@@ -63,6 +63,16 @@ jobs:
   astro-candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      redis:
+        image: redis:7.2
+        ports:
+          - 6379/tcp
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -71,7 +81,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Qualify comments report epochs against disposable Redis
+        env:
+          COMMENTS_TEST_REDIS_DISPOSABLE: 'true'
+          COMMENTS_TEST_REDIS_PORT: ${{ job.services.redis.ports[6379] }}
+        run: test "$COMMENTS_TEST_REDIS_DISPOSABLE" = true && test -n "$COMMENTS_TEST_REDIS_PORT" && node --test --test-concurrency=1 lib/shared-comments/site-runtime/report-epoch.redis.test.mjs
       - run: npm ci
       - run: npm audit --audit-level=high
+      # Exercise enabled UI only inside this local CI candidate. Vercel flags are unchanged.
       - run: npm run build:astro:deploy
+        env:
+          VITE_COMMENTS_ENABLED: 'true'
       - run: node scripts/astro-candidate/browser-check.mjs
+        env:
+          VITE_COMMENTS_ENABLED: 'true'
