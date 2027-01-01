@@ -18,5 +18,10 @@
     "src": "/narration/over-and-over.mp3",
     "durationSeconds": 118,
     "sha256": "a514120bc014db6d9b03e982c611e5f05e0bb0b3893dbe8e9d1f379d71704887"
+  },
+  "2000-or-so-things-thanksgiving-2026": {
+    "src": "/narration/2000-or-so-things-thanksgiving-2026.mp3",
+    "durationSeconds": 133,
+    "sha256": "d5e6c06b3a4302f87e056b6228602aa9c71c47269e493f1bea2da2c5b8d3d13b"
   }
 }
