@@ -6,6 +6,7 @@ import { parsePostSource } from './post-parser.mjs';
 import { readPosts } from './read-posts.mjs';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const narrations = JSON.parse(await readFile(path.join(rootDir, 'src/content/narrations.json'), 'utf8'));
 const sitemapPath = path.join(rootDir, 'public', 'sitemap.xml');
 const distDir = path.join(rootDir, 'dist');
 const indexPath = path.join(distDir, 'index.html');
@@ -98,9 +99,17 @@ function staticPostBody(post) {
     .replace(/\$\{([A-Za-z_$][\w$]*)\}/g, (match, identifier) => replacements.get(identifier) ?? match);
 }
 
+function staticNarrationMarkup(slug) {
+  const narration = narrations[slug];
+  if (!narration) return '';
+  const duration = `${Math.floor(narration.durationSeconds / 60)}:${String(narration.durationSeconds % 60).padStart(2, '0')}`;
+  const src = escapeAttribute(narration.src);
+  return `<section id="listen" class="post-narration" aria-label="Listen to this post"><div><strong>Listen to this post</strong><span> · ${escapeText(duration)}</span></div><audio controls preload="none" aria-label="Listen to this post" src="${src}"><a href="${src}">Listen to the MP3</a></audio></section>`;
+}
+
 function staticPostMarkup(post) {
   const body = staticPostBody(post);
-  return `<main data-static-post-shell><article data-static-post><header><h1>${escapeText(post.title)}</h1><p>${escapeText(post.excerpt)}</p><p><time datetime="${escapeAttribute(post.publishedAt)}">${escapeText(post.publishedAt)}</time></p></header>${body}</article></main>`;
+  return `<main data-static-post-shell><article data-static-post><header><h1>${escapeText(post.title)}</h1><p>${escapeText(post.excerpt)}</p><p><time datetime="${escapeAttribute(post.publishedAt)}">${escapeText(post.publishedAt)}</time></p></header>${staticNarrationMarkup(post.slug)}${body}</article></main>`;
 }
 
 // Non-post pages get a crawlable shell (heading, intro, and post links) that the app replaces on load,
