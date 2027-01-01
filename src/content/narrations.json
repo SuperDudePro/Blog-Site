@@ -23,5 +23,10 @@
     "src": "/narration/2000-or-so-things-thanksgiving-2026.mp3",
     "durationSeconds": 133,
     "sha256": "d5e6c06b3a4302f87e056b6228602aa9c71c47269e493f1bea2da2c5b8d3d13b"
+  },
+  "stevie-wonder-the-great-songs": {
+    "src": "/narration/stevie-wonder-the-great-songs.mp3",
+    "durationSeconds": 101,
+    "sha256": "482d7a3e40cbf97d0ef995a49a9f32fbe647f15f65afacfbd0687f0ccb90568c"
   }
 }
