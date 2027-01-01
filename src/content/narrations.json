@@ -43,5 +43,10 @@
     "src": "/narration/2000-or-so-things-november-2026.mp3",
     "durationSeconds": 74,
     "sha256": "3df32f7c57ffb0c206e0ec48c553a309219e8c274c3c89087145b5e986dbed0c"
+  },
+  "the-cloud-is-just-another-box": {
+    "src": "/narration/the-cloud-is-just-another-box.mp3",
+    "durationSeconds": 47,
+    "sha256": "0bc5d612302a758fd7224d040563cb2e51330602c289fb7c60ed35c2b52525f7"
   }
 }
