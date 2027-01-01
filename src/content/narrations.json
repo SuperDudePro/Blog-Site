@@ -33,5 +33,10 @@
     "src": "/narration/building-a-personal-operating-system.mp3",
     "durationSeconds": 260,
     "sha256": "6a814ccf1e8c72eb53cef5c0df60305246cc6e248b973108e8207b997f965a3d"
+  },
+  "two-chimps-and-a-time-machine": {
+    "src": "/narration/two-chimps-and-a-time-machine.mp3",
+    "durationSeconds": 124,
+    "sha256": "cb85d11a6a27f01935c7639403b1d3bcf8df17303c9936ba0cc30e51da977c91"
   }
 }
