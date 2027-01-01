@@ -3,5 +3,10 @@
     "src": "/narration/the-fourteen-year-internship.mp3",
     "durationSeconds": 114,
     "sha256": "eec5ab0fd7719e1bf45e11ddc8091b786c886b6806e4bb570722da8809e55ee9"
+  },
+  "2000-or-so-things-new-years-2027": {
+    "src": "/narration/2000-or-so-things-new-years-2027.mp3",
+    "durationSeconds": 78,
+    "sha256": "4165f0d1554e12c9ca75c308a22e903de42c8a1927c22c36fa841078725a2b23"
   }
 }
