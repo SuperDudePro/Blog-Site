@@ -38,5 +38,10 @@
     "src": "/narration/two-chimps-and-a-time-machine.mp3",
     "durationSeconds": 124,
     "sha256": "cb85d11a6a27f01935c7639403b1d3bcf8df17303c9936ba0cc30e51da977c91"
+  },
+  "2000-or-so-things-november-2026": {
+    "src": "/narration/2000-or-so-things-november-2026.mp3",
+    "durationSeconds": 74,
+    "sha256": "3df32f7c57ffb0c206e0ec48c553a309219e8c274c3c89087145b5e986dbed0c"
   }
 }
