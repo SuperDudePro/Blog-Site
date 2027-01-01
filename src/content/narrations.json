@@ -8,5 +8,10 @@
     "src": "/narration/2000-or-so-things-new-years-2027.mp3",
     "durationSeconds": 78,
     "sha256": "4165f0d1554e12c9ca75c308a22e903de42c8a1927c22c36fa841078725a2b23"
+  },
+  "over-and-over-2-the-judas-factor": {
+    "src": "/narration/over-and-over-2-the-judas-factor.mp3",
+    "durationSeconds": 113,
+    "sha256": "67ac2b12f39ac2c93529726c19d958817b9e90866b2ac26152e4a9ef753967d7"
   }
 }
