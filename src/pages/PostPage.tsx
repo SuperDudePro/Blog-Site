@@ -9,6 +9,7 @@ import { YouTubePlaylistPlayers, extractYouTubePlaylists } from '../components/Y
 import { SubscribeForm } from '../components/SubscribeForm';
 import { formatPostDate, getPostCategoryKey, getPostCategoryName, getPostMetadataBySlug, getRelatedPosts, loadPostBySlug } from '../content/loadPosts';
 import type { BlogPost, PostMetadata } from '../content/postTypes';
+import narrations from '../content/narrations.json';
 import { site } from '../data/siteContent';
 import { sectionPath } from '../routes';
 
@@ -28,6 +29,20 @@ function PostHero({ post }: { post: PostMetadata }) {
     </header>
   );
 }
+function PostNarration({ slug }: { slug: string }) {
+  const narration = (narrations as Record<string, { src: string; durationSeconds: number }>)[slug];
+  if (!narration) return null;
+  const duration = `${Math.floor(narration.durationSeconds / 60)}:${String(narration.durationSeconds % 60).padStart(2, '0')}`;
+  return (
+    <section id="listen" className="post-narration" aria-label="Listen to this post">
+      <div><strong>Listen to this post</strong><span> · {duration}</span></div>
+      <audio controls preload="none" aria-label="Listen to this post" src={narration.src}>
+        <a href={narration.src}>Listen to the MP3</a>
+      </audio>
+    </section>
+  );
+}
+
 function PostHeroImage({ post }: { post: PostMetadata }) {
   return <div className="page-hero page-hero--post post-hero-image"><FeaturedImage src={post.heroImage} alt={post.heroAlt} className="feature-image" /></div>;
 }
@@ -61,6 +76,7 @@ export function PostPage({ slug }: Props) {
       return (
         <div className="page-wrap">
           <PostHero post={metadata} />
+          <PostNarration slug={metadata.slug} />
           <PostHeroImage post={metadata} />
           <article className="post-article" aria-busy="true"><p className="lead">Loading post…</p></article>
         </div>
@@ -94,6 +110,7 @@ export function PostPage({ slug }: Props) {
     <div className="page-wrap">
       <article data-static-post="">
       <PostHero post={post} />
+      <PostNarration slug={post.slug} />
       <PostHeroImage post={post} />
 
       {post.section === "music-playlists" ? <nav className="content-band" aria-label="Playlist directory"><SiteLink className="button button--ghost" href="/playlists">Browse all playlists by year, era, artist, Straight Greats, or miscellaneous</SiteLink></nav> : null}

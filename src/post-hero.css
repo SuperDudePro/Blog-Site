@@ -81,3 +81,25 @@
 @media (max-width: 620px) {
   .page-hero--post.post-hero-heading { margin-top: 0.75rem; padding: 1.1rem; }
 }
+
+/* Optional, native article narration controls. */
+.post-narration {
+  box-sizing: border-box;
+  width: min(calc(100% - 2rem), 920px);
+  margin: 0 auto 1rem;
+  padding: 0.9rem 1.15rem;
+  border: 1px solid #d9d4c9;
+  background: #f7f5f0;
+  color: #292621;
+  border-radius: 0.65rem;
+  scroll-margin-top: 5rem;
+}
+.post-narration audio {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  margin-top: 0.5rem;
+}
+@media (max-width: 620px) {
+  .post-narration { width: min(calc(100% - 1rem), 920px); }
+}
