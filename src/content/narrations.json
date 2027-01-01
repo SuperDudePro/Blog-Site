@@ -48,5 +48,10 @@
     "src": "/narration/the-cloud-is-just-another-box.mp3",
     "durationSeconds": 47,
     "sha256": "0bc5d612302a758fd7224d040563cb2e51330602c289fb7c60ed35c2b52525f7"
+  },
+  "grandpa-bought-the-beer": {
+    "src": "/narration/grandpa-bought-the-beer.mp3",
+    "durationSeconds": 82,
+    "sha256": "b934c03685e45a6c74cc97388c2ec1ff901ca095334052b4578dea8d86709240"
   }
 }
