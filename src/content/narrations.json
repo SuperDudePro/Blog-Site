@@ -53,5 +53,10 @@
     "src": "/narration/grandpa-bought-the-beer.mp3",
     "durationSeconds": 82,
     "sha256": "b934c03685e45a6c74cc97388c2ec1ff901ca095334052b4578dea8d86709240"
+  },
+  "the-teacher-who-thought-nobody-was-listening": {
+    "src": "/narration/the-teacher-who-thought-nobody-was-listening.mp3",
+    "durationSeconds": 251,
+    "sha256": "c84c50a1f6586025243419f462f92ce0ef25cc5eb4d57adbef8610993c8be481"
   }
 }
