@@ -28,5 +28,10 @@
     "src": "/narration/stevie-wonder-the-great-songs.mp3",
     "durationSeconds": 101,
     "sha256": "482d7a3e40cbf97d0ef995a49a9f32fbe647f15f65afacfbd0687f0ccb90568c"
+  },
+  "building-a-personal-operating-system": {
+    "src": "/narration/building-a-personal-operating-system.mp3",
+    "durationSeconds": 260,
+    "sha256": "6a814ccf1e8c72eb53cef5c0df60305246cc6e248b973108e8207b997f965a3d"
   }
 }
