@@ -73,5 +73,10 @@
     "src": "/narration/why-arent-you-complaining.mp3",
     "durationSeconds": 312,
     "sha256": "6e3cf66ae324b30fae343e08cc220bc5b5179011ff5682e05cde8e70aa0ef77b"
+  },
+  "the-napkin": {
+    "src": "/narration/the-napkin.mp3",
+    "durationSeconds": 472,
+    "sha256": "1145f2d47a2db50e6dc25663f3fc4c14b1f22809f08dfd7b983ce23574408a32"
   }
 }
