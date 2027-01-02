@@ -78,5 +78,10 @@
     "src": "/narration/the-napkin.mp3",
     "durationSeconds": 472,
     "sha256": "1145f2d47a2db50e6dc25663f3fc4c14b1f22809f08dfd7b983ce23574408a32"
+  },
+  "whose-garden-is-it-anyway": {
+    "src": "/narration/whose-garden-is-it-anyway.mp3",
+    "durationSeconds": 318,
+    "sha256": "12af234a2b09d8068813b9da356cca0572c13c22306e02adfb777f29db7b5c9f"
   }
 }
