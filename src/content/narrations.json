@@ -63,5 +63,10 @@
     "src": "/narration/2000-or-so-things.mp3",
     "durationSeconds": 89,
     "sha256": "cc334d8c20322f7c750f51e8e3d9406da622c4443db926dd2c3f1e54dc4379af"
+  },
+  "ode-to-assholes": {
+    "src": "/narration/ode-to-assholes.mp3",
+    "durationSeconds": 217,
+    "sha256": "a59b5732969c3ae8da3208f3e9cffa492ca0c6cbffb21cb77841334909d2e6c7"
   }
 }
