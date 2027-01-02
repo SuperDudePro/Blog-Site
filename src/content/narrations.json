@@ -88,5 +88,10 @@
     "src": "/narration/straight-greats-6-pink-floyd-four-perfect-albums.mp3",
     "durationSeconds": 490,
     "sha256": "d9829981d7b69ae92f4d36f4c5a25b3a38b98f9be7d30482f2ef88f554a97db3"
+  },
+  "i-hate-everything-but-i-need-the-money": {
+    "src": "/narration/i-hate-everything-but-i-need-the-money.mp3",
+    "durationSeconds": 404,
+    "sha256": "8a427230a02468bcbbc5e713064496f237c556bed0c9c0488534c4deffb83e89"
   }
 }
