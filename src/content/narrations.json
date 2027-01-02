@@ -83,5 +83,10 @@
     "src": "/narration/whose-garden-is-it-anyway.mp3",
     "durationSeconds": 318,
     "sha256": "12af234a2b09d8068813b9da356cca0572c13c22306e02adfb777f29db7b5c9f"
+  },
+  "straight-greats-6-pink-floyd-four-perfect-albums": {
+    "src": "/narration/straight-greats-6-pink-floyd-four-perfect-albums.mp3",
+    "durationSeconds": 490,
+    "sha256": "d9829981d7b69ae92f4d36f4c5a25b3a38b98f9be7d30482f2ef88f554a97db3"
   }
 }
