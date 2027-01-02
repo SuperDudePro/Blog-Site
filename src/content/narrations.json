@@ -58,5 +58,10 @@
     "src": "/narration/the-teacher-who-thought-nobody-was-listening.mp3",
     "durationSeconds": 251,
     "sha256": "c84c50a1f6586025243419f462f92ce0ef25cc5eb4d57adbef8610993c8be481"
+  },
+  "2000-or-so-things": {
+    "src": "/narration/2000-or-so-things.mp3",
+    "durationSeconds": 89,
+    "sha256": "cc334d8c20322f7c750f51e8e3d9406da622c4443db926dd2c3f1e54dc4379af"
   }
 }
